@@ -6,7 +6,49 @@ import type { Frame, MapCell, SrsFrame } from "./encode";
 function cstr(b: Uint8Array, start: number, max: number): string {
   let e = start;
   while (e < b.length && e < start + max && b[e] !== 0) e++;
-  return sysGbkDecode(b.subarray(start, e));
+  return nameText(b.subarray(start, e));
+}
+
+let utf8: TextDecoder | null = null;
+/** Chinese (and ASCII) text only: what a name stored as UTF-8 by mistake decodes to. */
+const CHINESE = /^[\x00-\x7f\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]*$/;
+function chineseUtf8(b: Uint8Array): string | null {
+  // (ASCII and three-byte letters only, checked before decoding: most names are GBK, which seldom passes)
+  for (let i = 0; i < b.length; i++) {
+    const x = b[i];
+    if (x < 0x80) continue;
+    if (x < 0xe0 || x > 0xef || i + 2 >= b.length || (b[i + 1] & 0xc0) !== 0x80 || (b[i + 2] & 0xc0) !== 0x80) return null;
+    i += 2;
+  }
+  utf8 ??= new TextDecoder("utf-8");
+  const t = utf8.decode(b);
+  return CHINESE.test(t) ? t : null;
+}
+
+/**
+ * A stored name as text. Names are GBK, as the device shows them, but a game
+ * made with a tool that wrote UTF-8 has some in UTF-8: 伏魔圆梦's scripts
+ * are named "无机洞" in UTF-8 bytes, which read as GBK are "鏃犳満娲?" (the
+ * device shows that, but the game never shows a script's name). Bytes that
+ * read as Chinese in UTF-8 are taken as UTF-8 (no GBK name in 140 games
+ * does). Such a name often lost its last byte (UTF-8 read as GBK and
+ * written back turned the odd byte into "?"): it is shown up to the cut
+ * letter, then "?" ("无机?").
+ */
+export function nameText(b: Uint8Array): string {
+  if (b.every((x) => x < 0x80)) return sysGbkDecode(b);
+  const whole = chineseUtf8(b);
+  if (whole !== null) return whole;
+  if (b.length > 1 && b[b.length - 1] === 0x3f) {
+    // the cut letter: its lead byte and the continuation bytes kept
+    let k = b.length - 2;
+    while (k > 0 && (b[k] & 0xc0) === 0x80 && b.length - 1 - k < 3) k--;
+    if (b[k] >= 0xe0) {
+      const head = chineseUtf8(b.subarray(0, k));
+      if (head !== null && /[^\x00-\x7f]/.test(head)) return `${head}?`;
+    }
+  }
+  return sysGbkDecode(b);
 }
 
 /** Decode a ResImage into frames (0 white, 1 black, 2 transparent). */
