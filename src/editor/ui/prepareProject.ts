@@ -43,6 +43,8 @@ export function loadSteps(a: LibArchive, first: string[] = []): LoadStep[] {
     { label: `Indexing the world: ${maps} ${maps === 1 ? "map" : "maps"}, who is where, the exits`, done: 0, total: 100, percent: true },
     { label: "Checking the project", done: 0, total: 100, percent: true },
     { label: `Drawing ${maps} ${maps === 1 ? "map" : "maps"}`, done: 0, total: maps },
+    // (the workspace's first showing: a big game's lists take a moment to lay out)
+    { label: "Opening the workspace" },
   ];
 }
 
@@ -88,19 +90,22 @@ export async function prepareProject(
   // flags card and the World view ask with every script's text), a slice at
   // a time: a big game walks millions of paths (伏魔圆梦: seconds on a slow computer)
   await step(1, 0);
-  const part = (n: number) => {
+  // (`p` of the work, 0-1, as a percentage up to `upTo`)
+  const part = (n: number, upTo = 100) => {
     let last = 0;
     return (p: number) => {
-      const pct = Math.min(100, Math.floor(p * 100));
+      const pct = Math.min(upTo, Math.floor(p * upTo));
       if (pct !== last) report(from + n, (last = pct));
     };
   };
   try {
-    const world = await buildWorldSliced(a, sources, () => breathe(), part(1));
+    // (the paths are most of it; then the index with every script's text, and the world map's layout)
+    const world = await buildWorldSliced(a, sources, () => breathe(), part(1, 85));
     await projectWorldSliced({ archive: a, texts: fullTexts(a, {}, sources) }, () => breathe());
-    report(from + 1, 100);
+    report(from + 1, 92);
     await breathe(true);
     await worldMapSliced(world, () => breathe());
+    report(from + 1, 100);
   } catch (e) {
     if (e instanceof Cancelled) throw e;
     /* the workspace says what is wrong */
@@ -127,4 +132,6 @@ export async function prepareProject(
   }
   report(from + 3, maps.length);
   await breathe(true);
+  // 5. the workspace (shown by the caller once this returns)
+  await step(4);
 }

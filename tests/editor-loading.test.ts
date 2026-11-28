@@ -167,6 +167,7 @@ describe("preparing a project to open", () => {
       expect.stringMatching(/^Indexing the world: \d+ maps?/),
       "Checking the project",
       expect.stringMatching(/^Drawing \d+ maps?$/),
+      "Opening the workspace",
     ]);
     expect(steps[1].total).toBe(scripts);
     // (indexing and checking say how far they are, in percent: a big game takes a while)
@@ -180,7 +181,7 @@ describe("preparing a project to open", () => {
     const seen: [number, number | undefined][] = [];
     // (no canvas here: the pictures are skipped)
     await prepareProject(a, s, (step, done) => seen.push([step, done]), { from: 1 });
-    expect([...new Set(seen.map(([st]) => st))]).toEqual([1, 2, 3, 4]);
+    expect([...new Set(seen.map(([st]) => st))]).toEqual([1, 2, 3, 4, 5]);
     const scripts = a.entries.filter((e) => e.resType === 1).length;
     expect(seen).toContainEqual([1, scripts]);
     expect(buildWorld(reread(a), s)).toBe(buildWorld(a, s));
@@ -200,7 +201,7 @@ describe("preparing a project to open", () => {
     expect(steps[3].label).toBe("Drawing 83 maps");
     let last = 0;
     await prepareProject(a, {}, (step) => (last = Math.max(last, step)));
-    expect(last).toBe(3);
+    expect(last).toBe(4);
     // the workspace then finds them ready
     expect(buildWorld(readLib(real.datLib), {})).toBe(buildWorld(a, {}));
     expect(checkProject(readLib(real.datLib), {})).toBe(checkProject(a, {}));
