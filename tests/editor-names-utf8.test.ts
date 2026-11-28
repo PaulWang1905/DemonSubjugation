@@ -9,7 +9,7 @@ const bytes = (...b: number[]) => new Uint8Array(b);
 
 describe("names stored in UTF-8", () => {
   it("reads GBK names as before", () => {
-    for (const n of ["三清宫", "小偷袁", "鹿皮靴", "原野陌", "陆逊", "ATTACK", "全HP+50", "小偷?"]) expect(nameText(gbkBytes(n))).toBe(n);
+    for (const n of ["三清宫", "小偷袁", "鹿皮靴", "原野陌", "陆逊", "ATTACK", "全HP+50", "小偷?"]) expect(nameText(new Uint8Array(gbkBytes(n)))).toBe(n);
   });
 
   it("reads a whole UTF-8 Chinese name as UTF-8", () => {
