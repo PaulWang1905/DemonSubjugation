@@ -169,6 +169,9 @@ describe("preparing a project to open", () => {
       expect.stringMatching(/^Drawing \d+ maps?$/),
     ]);
     expect(steps[1].total).toBe(scripts);
+    // (indexing and checking say how far they are, in percent: a big game takes a while)
+    expect(steps[2]).toMatchObject({ done: 0, total: 100, percent: true });
+    expect(steps[3]).toMatchObject({ done: 0, total: 100, percent: true });
   });
 
   it("goes through every step, and leaves the work remembered", async () => {

@@ -54,7 +54,7 @@ import {
   type InstructionStep,
   type ScriptModel,
 } from "./scriptModel";
-import { buildWorld, resKey, withCellEvent, type WorldIndex } from "./world";
+import { buildWorld, buildWorldSliced, resKey, withCellEvent, type WorldIndex } from "./world";
 import {
   addArrival,
   addExit,
@@ -137,6 +137,19 @@ export function fullTexts(archive: LibArchive, texts: Texts = {}, sources: Recor
 /** The world index of a project (unapplied texts included). */
 export function projectWorld(p: Project): WorldIndex {
   return buildWorld(withTexts(p.archive, p.texts), p.texts);
+}
+
+/** projectWorld a slice at a time (the texts assembled a few at a time, then buildWorldSliced), for a loading screen. */
+export async function projectWorldSliced(p: Project, pause: () => Promise<void>): Promise<WorldIndex> {
+  for (const t of Object.values(p.texts)) {
+    try {
+      assemble(t); // (remembered by the text: withTexts finds it)
+    } catch {
+      /* counts as stored */
+    }
+    await pause();
+  }
+  return buildWorldSliced(withTexts(p.archive, p.texts), p.texts, pause);
 }
 
 /** The lowest free number of a kind. */

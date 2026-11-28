@@ -8,12 +8,12 @@
 import { Cancelled, nextFrame } from "../../app/slices";
 import { scriptSource } from "../format/gut";
 import type { LibArchive } from "../format/lib";
-import { checkProject } from "../format/validate";
+import { checkProjectSliced } from "../format/validate";
 import type { ProjectNotes } from "../format/notes";
-import { fullTexts, projectWorld } from "../format/wizards";
-import { buildWorld, resKey } from "../format/world";
+import { fullTexts, projectWorldSliced } from "../format/wizards";
+import { buildWorldSliced, resKey } from "../format/world";
 import { mapThumb } from "./worldArt";
-import { worldMapOf } from "./worldMapLayout";
+import { worldMapSliced } from "./worldMapLayout";
 
 /** A step of opening a project, as the loading screen lists it. */
 export interface LoadStep {
@@ -21,6 +21,8 @@ export interface LoadStep {
   /** Done so far and how many in all, for a step that counts (scripts, maps). */
   done?: number;
   total?: number;
+  /** Say how far as a percentage (a step whose parts mean nothing to the author). */
+  percent?: boolean;
 }
 
 export interface LoadState {
@@ -38,8 +40,8 @@ export function loadSteps(a: LibArchive, first: string[] = []): LoadStep[] {
   return [
     ...first.map((label) => ({ label })),
     { label: `Reading ${scripts} ${scripts === 1 ? "script" : "scripts"}`, done: 0, total: scripts },
-    { label: `Indexing the world: ${maps} ${maps === 1 ? "map" : "maps"}, who is where, the exits` },
-    { label: "Checking the project" },
+    { label: `Indexing the world: ${maps} ${maps === 1 ? "map" : "maps"}, who is where, the exits`, done: 0, total: 100, percent: true },
+    { label: "Checking the project", done: 0, total: 100, percent: true },
     { label: `Drawing ${maps} ${maps === 1 ? "map" : "maps"}`, done: 0, total: maps },
   ];
 }
@@ -83,21 +85,31 @@ export async function prepareProject(
   report(from, scripts.length);
 
   // 2. the world index, as the editor and the project home ask for it (the
-  // flags card and the World view ask with every script's text)
-  await step(1);
+  // flags card and the World view ask with every script's text), a slice at
+  // a time: a big game walks millions of paths (伏魔圆梦: seconds on a slow computer)
+  await step(1, 0);
+  const part = (n: number) => {
+    let last = 0;
+    return (p: number) => {
+      const pct = Math.min(100, Math.floor(p * 100));
+      if (pct !== last) report(from + n, (last = pct));
+    };
+  };
   try {
-    const world = buildWorld(a, sources);
+    const world = await buildWorldSliced(a, sources, () => breathe(), part(1));
+    await projectWorldSliced({ archive: a, texts: fullTexts(a, {}, sources) }, () => breathe());
+    report(from + 1, 100);
     await breathe(true);
-    projectWorld({ archive: a, texts: fullTexts(a, {}, sources) });
-    await breathe(true);
-    worldMapOf(world);
-  } catch {
+    await worldMapSliced(world, () => breathe());
+  } catch (e) {
+    if (e instanceof Cancelled) throw e;
     /* the workspace says what is wrong */
   }
 
   // 3. the project check
-  await step(2);
-  checkProject(a, sources, notes);
+  await step(2, 0);
+  await checkProjectSliced(a, sources, notes, () => breathe(), part(2));
+  report(from + 2, 100);
 
   // 4. the world map's pictures
   const maps = a.entries.filter((e) => e.resType === 2);

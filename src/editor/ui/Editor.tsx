@@ -7,7 +7,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { inspectDatLib } from "../../engine";
 import { deleteProject, listProjects, putProject, type StoredProject } from "../../storage/db";
 import { AsmError, assemble, scriptSource } from "../format/gut";
-import { checkProject, describeEntry, problemSummary, type Problem } from "../format/validate";
+import { checkProject, checkProjectSliced, describeEntry, peekProblems, problemSummary, type Problem } from "../format/validate";
 import { HelpDialog, ProblemsDialog } from "./EditorDialogs";
 import { typing } from "./undoKeys";
 import { findEntry, putEntry, readLib, removeEntry, writeLib, type LibArchive, type LibEntry } from "../format/lib";
@@ -455,8 +455,28 @@ export function Editor({ onPlaytest }: Props) {
     return { next, failed };
   };
 
-  // (re-checked after every change; `version` counts them)
-  const problems = useMemo(() => (cur ? checkProject(cur.archive, cur.sources, cur.notes) : []), [cur, version]);
+  // (re-checked after every change; `version` counts them. A big game's
+  // check takes a moment: it runs a slice at a time after the change, the
+  // last list shown meanwhile, so an edit never waits for it.)
+  const knownProblems = useMemo(() => (cur ? peekProblems(cur.archive, cur.sources, cur.notes) : []), [cur, version]);
+  const [laterProblems, setLaterProblems] = useState<Problem[]>([]);
+  useEffect(() => {
+    if (!cur || knownProblems) return;
+    let alive = true;
+    let slice = performance.now();
+    const pause = async () => {
+      if (performance.now() - slice < 12) return;
+      await new Promise((r) => setTimeout(r, 0));
+      if (!alive) throw new Cancelled();
+      slice = performance.now();
+    };
+    checkProjectSliced(cur.archive, cur.sources, cur.notes, pause).then(
+      (list) => alive && setLaterProblems(list),
+      () => {},
+    );
+    return () => void (alive = false);
+  }, [cur, version, knownProblems]);
+  const problems = knownProblems ?? laterProblems;
   // the world as saved (names for art in the lists, the map a script shows)
   const world = useMemo(() => {
     if (!cur) return null;
@@ -641,7 +661,8 @@ export function Editor({ onPlaytest }: Props) {
     else setExporting(true);
   };
   const playtest = () => guarded("playtest");
-  const showProblems = () => setChecking({ action: null, problems });
+  // (the dialog checks now: the list in the bar may be a moment behind the last change)
+  const showProblems = () => setChecking({ action: null, problems: cur ? checkProject(cur.archive, cur.sources, cur.notes) : problems });
 
   /** Open the resource a problem is in (a script at its line). */
   const goToProblem = (p: Problem) => {

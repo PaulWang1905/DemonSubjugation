@@ -7,10 +7,10 @@ import { findEntry, type LibArchive, type LibEntry } from "./lib";
 import { fieldsFor, readField, readMagicChain } from "./schema";
 import { checkDialogue, checkSpeakers } from "./scriptHelp";
 import { unreachable } from "./reach";
-import { buildWorld, parseKey, type WorldIndex } from "./world";
+import { buildWorld, buildWorldSliced, parseKey, type WorldIndex } from "./world";
 import { scriptLabel } from "./naming";
 import type { ProjectNotes } from "./notes";
-import { projectMemo } from "./memo";
+import { Lru, projectMemo } from "./memo";
 
 export interface Problem {
   /** error: the game is likely to stop or misbehave; warning: it runs, but not as meant. */
@@ -91,32 +91,97 @@ export const SCRIPT_REFS: Record<string, RefSpec[]> = {
 export function checkProject(a: LibArchive, sources: Record<string, string> = {}, notes?: ProjectNotes): Problem[] {
   // (per content, and per the author's names in the notes, which only change how scripts are named)
   const byNotes = checkMemo(a, sources);
-  const k = notes ? JSON.stringify(notes.resources ?? null) : "";
+  const k = notesKey(notes);
   let r = byNotes.get(k);
-  if (!r) byNotes.set(k, (r = checkUncached(a, sources, notes)));
+  if (!r) {
+    let world: WorldIndex | null = null;
+    try {
+      world = buildWorld(a, sources);
+    } catch {
+      /* the scripts' own problems are reported */
+    }
+    const steps = checkSteps(a, sources, notes, world);
+    for (;;) {
+      const x = steps.next();
+      if (x.done) {
+        r = x.value;
+        break;
+      }
+    }
+    byNotes.set(k, r);
+  }
   return r;
 }
+
+/**
+ * checkProject a slice at a time (the world index too, buildWorldSliced):
+ * `pause` is awaited between slices, `progress` hears how far it is (0-1:
+ * the index is the first half). The list is remembered as checkProject's is.
+ */
+export async function checkProjectSliced(
+  a: LibArchive,
+  sources: Record<string, string>,
+  notes: ProjectNotes | undefined,
+  pause: () => Promise<void>,
+  progress?: (part: number) => void,
+): Promise<Problem[]> {
+  const byNotes = checkMemo(a, sources);
+  const k = notesKey(notes);
+  const had = byNotes.get(k);
+  if (had) return had;
+  let world: WorldIndex | null = null;
+  try {
+    world = await buildWorldSliced(a, sources, pause, (p) => progress?.(p / 2));
+  } catch {
+    /* the scripts' own problems are reported */
+  }
+  const steps = checkSteps(a, sources, notes, world);
+  for (;;) {
+    const x = steps.next();
+    if (x.done) {
+      // (another check may have finished first while this one paused)
+      const r = byNotes.get(k) ?? x.value;
+      byNotes.set(k, r);
+      return r;
+    }
+    progress?.(0.5 + x.value / 2);
+    await pause();
+  }
+}
+
+/** The project's problems if they are known already (nothing is checked), else undefined. */
+export function peekProblems(a: LibArchive, sources: Record<string, string> = {}, notes?: ProjectNotes): Problem[] | undefined {
+  return checkMemo.peek(a, sources)?.get(notesKey(notes));
+}
+
+const notesKey = (notes?: ProjectNotes) => (notes ? JSON.stringify(notes.resources ?? null) : "");
 
 // (checked once per content, memo.ts; its readers never change the list)
 const checkMemo = projectMemo((): Map<string, Problem[]> => new Map(), 3);
 
-function checkUncached(a: LibArchive, sources: Record<string, string>, notes?: ProjectNotes): Problem[] {
+// (what a script's text says, by the text: after an edit only the edited script is read again)
+const textChecks = new Lru<string, { statements: ReturnType<typeof statements>; dialogue: ReturnType<typeof checkDialogue> }>(2000);
+function textCheck(text: string) {
+  let r = textChecks.get(text);
+  if (!r) textChecks.set(text, (r = { statements: statements(text), dialogue: [...checkDialogue(text), ...checkSpeakers(text)] }));
+  return r;
+}
+
+/** The checks, yielding how far they are (0-1) now and then. `world`: the index (null: it could not be built). */
+function* checkSteps(a: LibArchive, sources: Record<string, string>, notes: ProjectNotes | undefined, world: WorldIndex | null): Generator<number, Problem[]> {
   const out: Problem[] = [];
-  const has = (resType: number, type: number, index: number) => !!findEntry(a, resType, type, index);
+  const present = new Set(a.entries.map((e) => (e.resType << 16) | (e.type << 8) | e.index));
+  const has = (resType: number, type: number, index: number) => present.has((resType << 16) | (type << 8) | index);
   const scripts = a.entries.filter((e) => e.resType === 1);
+  const maps = a.entries.filter((x) => x.resType === 2);
+  const work = Math.max(1, scripts.length + maps.length + 2);
+  let done = 0;
 
   if (!has(1, 1, 1)) out.push({ level: "error", key: "", where: "Project", message: "There is no script 1-1: the game starts with it." });
 
   // maps loaded by each script
   const loads = new Map<string, Set<string>>(); // map key -> script keys
   const key = (e: { resType: number; type: number; index: number }) => `${e.resType}-${e.type}-${e.index}`;
-  let world: WorldIndex | null = null;
-  try {
-    world = buildWorld(a, sources);
-  } catch {
-    /* the scripts' own problems are reported below */
-  }
-
   const scriptWhere = (e: LibEntry) => {
     const n = `Script ${e.type}-${e.index}`;
     const l = scriptLabel(world, key(e), notes);
@@ -132,7 +197,8 @@ function checkUncached(a: LibArchive, sources: Record<string, string>, notes?: P
       continue;
     }
     const text = scriptSource(e.data, sources[k]);
-    for (const s of statements(text)) {
+    const read = textCheck(text);
+    for (const s of read.statements) {
       const at = (msg: string, level: Problem["level"] = "error") => out.push({ level, key: k, where, line: s.line, message: `${s.op.name}: ${msg}` });
       if (s.op.name === "loadmap") {
         const [t, i] = [num(s.toks[0]), num(s.toks[1])];
@@ -160,11 +226,14 @@ function checkUncached(a: LibArchive, sources: Record<string, string>, notes?: P
         }
       }
     }
-    for (const d of [...checkDialogue(text), ...checkSpeakers(text)]) out.push({ level: "warning", key: k, where, line: d.line, message: d.message });
+    for (const d of read.dialogue) out.push({ level: "warning", key: k, where, line: d.line, message: d.message });
+    yield ++done / work;
   }
 
   // maps: tileset, tiles, and their events
-  for (const e of a.entries.filter((x) => x.resType === 2)) {
+  const tileCounts = new Map<number, number>();
+  for (const e of maps) {
+    if (done++ % 8 === 0) yield done / work;
     const k = key(e);
     const where = describeEntry(e);
     let m;
@@ -177,11 +246,15 @@ function checkUncached(a: LibArchive, sources: Record<string, string>, notes?: P
     const ts = findEntry(a, 7, 1, m.tileset);
     if (!ts) out.push({ level: "warning", key: k, where, message: `tileset ${m.tileset} does not exist (the map is blank)` });
     else {
-      let count = 0;
-      try {
-        count = decodeImage(ts.data).frames.length;
-      } catch {
-        /* reported with the tileset */
+      let count = tileCounts.get(m.tileset);
+      if (count === undefined) {
+        count = 0;
+        try {
+          count = decodeImage(ts.data).frames.length;
+        } catch {
+          /* reported with the tileset */
+        }
+        tileCounts.set(m.tileset, count);
       }
       const cells = m.cells.flatMap((c, i) => (c.tile >= count ? [{ x: i % m.width, y: Math.floor(i / m.width), tile: c.tile }] : []));
       const over = new Set(cells.map((c) => c.tile));
@@ -255,6 +328,7 @@ function checkUncached(a: LibArchive, sources: Record<string, string>, notes?: P
     }
   }
 
+  yield ++done / work;
   // what the player can never get to (exits at the edge, people behind walls)
   if (world) {
     const grids = new Map<string, ReturnType<typeof decodeMap>>();

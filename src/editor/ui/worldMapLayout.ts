@@ -13,6 +13,7 @@
 // - the groups are packed side by side, largest first, and maps no exit joins
 //   go on rows of their own below.
 import type { Exit, MapInfo, WorldIndex } from "../format/world";
+import { Lru } from "../format/memo";
 
 export interface MapLink {
   /** a < b. */
@@ -133,6 +134,15 @@ const WIDE = 1.7;
 
 /** Lay the world map out (see the top of the file). `width`: the columns to pack groups into (default: about 16:10 overall). */
 export function layoutWorldMap(world: WorldIndex, graph = mapGraph(world), opts: { width?: number } = {}): WorldMapLayout {
+  const steps = layoutSteps(world, graph, opts);
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
+}
+
+/** layoutWorldMap, yielding now and then (a big group is many passes over its maps). */
+function* layoutSteps(world: WorldIndex, graph: MapGraph, opts: { width?: number }): Generator<void, WorldMapLayout> {
   const keys = graph.keys;
   const index = new Map(keys.map((k, i) => [k, i]));
   const adj: Set<number>[] = keys.map(() => new Set());
@@ -163,7 +173,8 @@ export function layoutWorldMap(world: WorldIndex, graph = mapGraph(world), opts:
   const ranked = groups.map((g, i) => ({ g, i })).sort((x, y) => (x.i === startGroup ? -1 : y.i === startGroup ? 1 : y.g.length - x.g.length));
 
   // each group on its own grid
-  const blocks = ranked.map(({ g }) => layoutGroup(g, keys, adj, dirs, graph.start ? index.get(graph.start)! : -1));
+  const blocks: Block[] = [];
+  for (const { g } of ranked) blocks.push(yield* layoutGroup(g, keys, adj, dirs, graph.start ? index.get(graph.start)! : -1));
   const alone = keys.map((_, i) => i).filter((i) => !adj[i].size);
 
   // pack: shelves of blocks, a gap of one cell between them
@@ -214,7 +225,7 @@ interface Block {
 }
 
 /** One group of joined maps on a grid. */
-function layoutGroup(g: number[], keys: string[], adj: Set<number>[], dirs: Map<string, [number, number]>, start: number): Block {
+function* layoutGroup(g: number[], keys: string[], adj: Set<number>[], dirs: Map<string, [number, number]>, start: number): Generator<void, Block> {
   const n = g.length;
   if (n === 1) return { at: new Map([[g[0], [0, 0]]]), cols: 1, rows: 1 };
   const local = new Map(g.map((v, i) => [v, i]));
@@ -276,6 +287,8 @@ function layoutGroup(g: number[], keys: string[], adj: Set<number>[], dirs: Map<
   const DIR_W = 0.6;
   const iterations = n > 150 ? 120 : 260;
   for (let it = 0; it < iterations; it++) {
+    // (about 10 ms of work between yields)
+    if (it % Math.max(1, Math.floor(400_000 / (n * n + 1))) === 0) yield;
     for (let i = 0; i < n; i++) {
       let sx = 0;
       let sy = 0;
@@ -371,6 +384,7 @@ function layoutGroup(g: number[], keys: string[], adj: Set<number>[], dirs: Map<
     return s;
   };
   for (let pass = 0; pass < 8; pass++) {
+    yield;
     let moved = false;
     for (let i = 0; i < n; i++) {
       for (const [dc, dr] of [
@@ -468,18 +482,46 @@ export function linkLength(layout: WorldMapLayout, graph: MapGraph): number {
   return s;
 }
 
-const laidOut = new WeakMap<WorldIndex, { graph: MapGraph; layout: WorldMapLayout }>();
+const laidOut = new WeakMap<object, { graph: MapGraph; layout: WorldMapLayout }>();
+// (and by what the layout is made of: an edit that changes no exit, such as
+// painting tiles or a line of dialogue, keeps the world map as it was)
+const layouts = new Lru<string, WorldMapLayout>(8);
 
 /**
  * The world map's graph and layout for an index, remembered per index (the
  * same project gives the same index, format/world.ts; neither is changed by
- * its readers).
+ * its readers; indexes that differ only in which scripts' texts are the
+ * author's share their maps), and the layout by the graph and the exits'
+ * sides it is made from.
  */
 export function worldMapOf(world: WorldIndex): { graph: MapGraph; layout: WorldMapLayout } {
-  let hit = laidOut.get(world);
+  const steps = worldMapSteps(world);
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
+}
+
+/** worldMapOf a slice at a time (`pause` is awaited between), for a loading screen. */
+export async function worldMapSliced(world: WorldIndex, pause: () => Promise<void>): Promise<{ graph: MapGraph; layout: WorldMapLayout }> {
+  const steps = worldMapSteps(world);
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+    await pause();
+  }
+}
+
+function* worldMapSteps(world: WorldIndex): Generator<void, { graph: MapGraph; layout: WorldMapLayout }> {
+  let hit = laidOut.get(world.maps);
   if (!hit) {
     const graph = mapGraph(world);
-    laidOut.set(world, (hit = { graph, layout: layoutWorldMap(world, graph) }));
+    const k = JSON.stringify([graph.keys, graph.links, graph.start, [...pairDirections(world)]]);
+    let layout = layouts.get(k);
+    if (!layout) layouts.set(k, (layout = yield* layoutSteps(world, graph, {})));
+    // (another may have laid it out while this one paused)
+    hit = laidOut.get(world.maps) ?? { graph, layout };
+    laidOut.set(world.maps, hit);
   }
   return hit;
 }

@@ -331,7 +331,7 @@ function mapsAtSteps(model: ScriptModel, inherited?: ReadonlySet<string>): Map<n
  * on the maps its own exits show. Worked out to a fixed point over the
  * scripts; maps a script's start code shows itself come from mapsAtSteps.
  */
-function runningMaps(scripts: Map<string, ScriptInfo>): { inherited: Map<string, Set<string>>; mapsAt: Map<string, Map<number, Set<string | null>>> } {
+function* runningMaps(scripts: Map<string, ScriptInfo>): Generator<void, { inherited: Map<string, Set<string>>; mapsAt: Map<string, Map<number, Set<string | null>>> }> {
   const inherited = new Map<string, Set<string>>([...scripts.keys()].map((k) => [k, new Set<string>()]));
   const mapsAt = new Map<string, Map<number, Set<string | null>>>();
   // scripts to (re)visit: all at first, then those started on more maps than before
@@ -354,6 +354,7 @@ function runningMaps(scripts: Map<string, ScriptInfo>): { inherited: Map<string,
               next.add(target);
             }
       });
+      yield;
     }
     dirty = next;
   }
@@ -493,6 +494,60 @@ interface Walker {
   fid: number;
   flagsSet: number[];
 }
+
+/** What a walk did with the walks after script switches: found one (`hit`), started one (`make`), finished it (`set`). */
+type MemoOp = { op: "hit"; mk: string; value: Ends } | { op: "make"; mk: string } | { op: "set"; mk: string; value: Ends };
+
+/** A walk for an exit, kept for the next index: where it started, what it read, what it found. */
+interface WalkRecord {
+  start: string;
+  ends: Ends;
+  /** The scripts it read, by their text (undefined: no such script). */
+  touched: Map<string, string | undefined>;
+  log: MemoOp[];
+}
+
+/** Two places the same for an exit's target (map, view, screen place, the loadmap). */
+function samePlace(a: Place, b: Place): boolean {
+  if (a === b) return true;
+  const x = a.load;
+  const y = b.load;
+  return (
+    a.map === b.map &&
+    String(a.cam) === String(b.cam) &&
+    String(a.screen) === String(b.screen) &&
+    (x === y || (!!x && !!y && x.script === y.script && x.stepId === y.stepId && x.line === y.line && x.group === y.group && x.start === y.start && String(x.events) === String(y.events)))
+  );
+}
+/** Two walks' ends the same, as an exit reads them. */
+function sameEnds(a: Ends, b: Ends): boolean {
+  return a === b || (a.stays === b.stays && a.unknown === b.unknown && a.targets.length === b.targets.length && a.targets.every((p, i) => samePlace(p, b.targets[i])));
+}
+
+/**
+ * Whether a walk kept from the last index would go as it went (the scripts
+ * it read are as they were, and every walk after a script switch it found or
+ * started is found or missing now as then); if so, the walks it started are
+ * put in `memo` as they were, as if it had been walked again.
+ */
+function replay(r: WalkRecord, scripts: Map<string, ScriptInfo>, memo: Map<string, Ends>, tables: PathTables): boolean {
+  for (const [k, text] of r.touched) if (scripts.get(k)?.source !== text) return false;
+  const made = new Map<string, Ends>();
+  const get = (mk: string) => made.get(mk) ?? memo.get(mk);
+  for (const o of r.log) {
+    if (o.op === "hit") {
+      const v = get(o.mk);
+      if (!v || !sameEnds(v, o.value)) return false;
+    } else if (o.op === "make") {
+      if (get(o.mk)) return false;
+      made.set(o.mk, new Ends(tables, false));
+    } else made.set(o.mk, o.value);
+  }
+  for (const [mk, v] of made) memo.set(mk, v);
+  return true;
+}
+/** The walks for exits of the last index built (by where they start, in order). */
+let lastWalks = new Map<string, WalkRecord[]>();
 
 /**
  * Where the paths of a walk end. Every end in order (`full`, for the start),
@@ -652,10 +707,31 @@ class PathTables {
     return id;
   }
 
+  /** What the walk under way reads (walkExits keeps it, to know when the walk can be taken again as it was). */
+  touched: Map<string, string | undefined> | null = null;
+  log: MemoOp[] | null = null;
+
+  /** A script's model (noted as read by the walk under way). */
+  model(key: string): ScriptModel | undefined {
+    const info = this.scripts.get(key);
+    this.touched?.set(key, info?.source);
+    return info?.model;
+  }
+
+  private varTexts: string[] = [];
+  private flagTexts: string[] = [];
+  /** A variable set as text (its entries in order), as walks after a script switch are told apart. */
+  varText(id: number): string {
+    return (this.varTexts[id] ??= String([...this.varSets[id]]));
+  }
+  flagText(id: number): string {
+    return (this.flagTexts[id] ??= String([...this.flagSets[id]]));
+  }
+
   /** A place with some of it changed (its script's model and its id worked out again). */
   place(from: Omit<Place, "id" | "model"> & { model?: ScriptModel }, patch: Partial<Place>): Place {
     const p: Place = { ...from, ...patch, target: undefined } as Place;
-    if (patch.script !== undefined || !p.model) p.model = this.scripts.get(p.script)?.model;
+    if (patch.script !== undefined || !p.model) p.model = this.model(p.script);
     const k = `${p.script}|${p.map}|${p.cam}|${p.screen}|${p.zero}|${p.calls?.map((c) => `${c.script}:${c.i}`) ?? ""}`;
     let id = this.placeIds.get(k);
     if (id === undefined) this.placeIds.set(k, (id = this.placeIds.size));
@@ -803,7 +879,6 @@ function walkWith(tables: PathTables, from: Walker, firstOnly: boolean, memo: Ma
   const keepFlags = firstOnly;
   const stack = new WalkStack();
   stack.push(from.p, from.i, from.vid, from.fid, from.flagsSet);
-  const scripts = tables.scripts;
   // the state being taken (filled from the stack)
   const w: Walker = { p: from.p, i: 0, vid: 0, fid: 0, flagsSet: from.flagsSet };
   while (stack.n && budget-- > 0) {
@@ -846,7 +921,7 @@ function walkWith(tables: PathTables, from: Walker, firstOnly: boolean, memo: Ma
       case "callchapter": {
         // runs another script from its start (the map, people and variables stay), then goes on here
         const target = resKey(1, num(v[0]), num(v[1]));
-        const m = scripts.get(target)?.model;
+        const m = tables.model(target);
         if (!m || (p.calls?.length ?? 0) > 4) {
           ends.add(w, "lost", true);
           if (firstOnly) return ends;
@@ -877,7 +952,7 @@ function walkWith(tables: PathTables, from: Walker, firstOnly: boolean, memo: Ma
       }
       case "startchapter": {
         const target = resKey(1, num(v[0]), num(v[1]));
-        const m = scripts.get(target)?.model;
+        const m = tables.model(target);
         if (!m || p.switches > 8) {
           ends.add(w, "lost", true);
           if (firstOnly) return ends;
@@ -896,13 +971,15 @@ function walkWith(tables: PathTables, from: Walker, firstOnly: boolean, memo: Ma
         }
         // the rest of the path runs in the other script: walk it once for each way in
         const q = n.p;
-        const mk = `${target}|${q.map}|${q.cam}|${q.screen}|${q.party}|${q.load?.script}:${q.load?.stepId}|${q.zero}|${n.vid}|${n.fid}`;
+        const mk = `${target}|${q.map}|${q.cam}|${q.screen}|${q.party}|${q.load?.script}:${q.load?.stepId}|${q.zero}|${tables.varText(n.vid)}|${tables.flagText(n.fid)}`;
         let sub = memo.get(mk);
         if (!sub) {
+          tables.log?.push({ op: "make", mk });
           memo.set(mk, new Ends(tables, false)); // a loop of script switches ends here
           sub = walk(tables, n, false, memo, budget);
           memo.set(mk, sub);
-        }
+          tables.log?.push({ op: "set", mk, value: sub });
+        } else tables.log?.push({ op: "hit", mk, value: sub });
         ends.merge(sub);
         continue;
       }
@@ -1094,6 +1171,14 @@ export async function buildWorldSliced(
 const worldMemo = projectMemo((a, sources) => withAuthored(coreMemo(a, shownTexts(a, sources)), sources), 6);
 const coreMemo = projectMemo((a, texts) => runSteps(indexSteps(a, texts)), 4);
 
+/** Forget every index built (and the paths walked), so the next is built from nothing (tests). */
+export function forgetWorlds(): void {
+  worldMemo.clear();
+  coreMemo.clear();
+  pathsKept.length = 0;
+  lastWalks = new Map();
+}
+
 /** Every script's text as the editor shows it (the author's while it assembles to the bytes, else a disassembly). */
 function shownTexts(archive: LibArchive, sources: Record<string, string>): Record<string, string> {
   const out: Record<string, string> = {};
@@ -1113,6 +1198,15 @@ function withAuthored(w: WorldIndex, sources: Record<string, string>): WorldInde
   return { ...w, scripts: new Map([...w.scripts].map(([k, s]) => [k, s.source === sources[k] ? { ...s, authored: true } : s])) };
 }
 
+/** A generator's steps as how far the work is (`at`), and its result. */
+function* steps<R>(g: Generator<void, R>, at: () => number): Generator<number, R> {
+  for (;;) {
+    const r = g.next();
+    if (r.done) return r.value;
+    yield at();
+  }
+}
+
 /** Run a generator to its end. */
 function runSteps<R>(g: Generator<unknown, R>): R {
   for (;;) {
@@ -1120,6 +1214,7 @@ function runSteps<R>(g: Generator<unknown, R>): R {
     if (r.done) return r.value;
   }
 }
+
 // (and each script's model by its text: the index with the authors' texts
 // and the one with every script's text read the same scripts; models are
 // never changed, edits make new ones)
@@ -1195,13 +1290,22 @@ function* indexSteps(archive: LibArchive, texts: Record<string, string>): Genera
     return e ? resourceName(resType, type, e.data) : "";
   };
 
+  // (the paths through the scripts depend only on the scripts' texts and the
+  // maps' event cells: an edit to anything else, such as painting tiles or a
+  // record, finds them walked)
+  const flowIn: FlowInput = { keys: [...scripts.keys()], texts: [...scripts.values()].map((x) => x.source), cells: cellsText(cellsOf) };
+  const known = pathsKept.find((f) => sameFlowInput(f.input, flowIn))?.paths;
+
   // the maps each script runs on (a hub script on the map it is started on)
-  const running = runningMaps(scripts);
-  const runsOn = new Map<string, Set<string>>();
-  for (const [key, inherited] of running.inherited) {
-    for (const m of controlMaps(scripts.get(key)!.model, inherited)) runsOn.set(m, new Set([...(runsOn.get(m) ?? []), key]));
+  const running = known ? known.running : yield* steps(runningMaps(scripts), () => done / work);
+  let runsOn = known?.runsOn;
+  if (!runsOn) {
+    runsOn = new Map<string, Set<string>>();
+    for (const [key, inherited] of running.inherited) {
+      for (const m of controlMaps(scripts.get(key)!.model, inherited)) runsOn.set(m, new Set([...(runsOn.get(m) ?? []), key]));
+      yield done / work;
+    }
   }
-  yield done / work;
   const mapsAtOf = new Map<string, Map<number, Set<string | null>>>();
   for (const info of scripts.values()) {
     const { model, key } = info;
@@ -1313,6 +1417,76 @@ function* indexSteps(archive: LibArchive, texts: Record<string, string>): Genera
   }
 
   yield done / work;
+  const paths: Paths = known ?? { running, runsOn, ...(yield* walkExits(scripts, cellsOf, running, flags, () => done, work)) };
+  if (!known) {
+    pathsKept.unshift({ input: flowIn, paths });
+    pathsKept.length = Math.min(pathsKept.length, 4);
+  }
+  const { start, exits } = paths;
+  for (const exit of exits) {
+    maps.get(exit.from)?.exits.push(exit);
+    for (const tk of new Set(exit.targets.map((x) => x.map))) maps.get(tk)?.entrances.push(exit);
+  }
+  done += 4 * scripts.size;
+  yield done / work;
+
+  for (const [mk, map] of maps) {
+    const cells = cellsOf.get(mk) ?? new Map();
+    // the scripts that can be running while the player walks here handle its cells
+    map.runBy = [...(runsOn.get(mk) ?? [])].sort(byScript);
+    for (const s of map.runBy) scripts.get(s)?.runsOn.push(mk);
+    for (const [n, list] of [...cells].sort((a, b) => a[0] - b[0])) {
+      const handlers = map.runBy.flatMap((s) => {
+        const m = scripts.get(s)!.model;
+        const e = m.events.find((x) => x.number === n + 40);
+        if (!e) return [];
+        const line = m.steps.find((x) => x.id === e.stepId)?.line ?? 0;
+        return [{ script: s, label: e.label, line }];
+      });
+      map.eventCells.push({ mapEvent: n, cells: list, handlers });
+    }
+  }
+
+  const playerScreen = start ? { x: start.screenX, y: start.screenY } : { x: 4, y: 3 };
+  return { scripts, maps, start, placements, exits, flags, variables, refsTo, refsFrom, playerScreen };
+}
+
+/** What the paths through the scripts give: the maps scripts run on, the start, the exits (an index's, kept for the next). */
+interface Paths {
+  running: { inherited: Map<string, Set<string>>; mapsAt: Map<string, Map<number, Set<string | null>>> };
+  runsOn: Map<string, Set<string>>;
+  start: PlayerStart | null;
+  exits: Exit[];
+}
+/** What the paths depend on: the scripts (in order) and their texts, and the maps' event cells. */
+interface FlowInput {
+  keys: string[];
+  texts: string[];
+  cells: string;
+}
+const pathsKept: { input: FlowInput; paths: Paths }[] = [];
+const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+const sameFlowInput = (a: FlowInput, b: FlowInput) => a.cells === b.cells && sameList(a.keys, b.keys) && sameList(a.texts, b.texts);
+/** The maps (in order) and their event cells, as text. */
+function cellsText(cellsOf: Map<string, Map<number, { x: number; y: number }[]>>): string {
+  const out: string[] = [];
+  for (const [k, cells] of cellsOf) out.push(`${k}:${[...cells].map(([n, list]) => `${n}=${list.map((c) => `${c.x},${c.y}`).join(";")}`).join("/")}`);
+  return out.join("|");
+}
+
+/**
+ * The player's start and the exits: every event's paths walked from each map
+ * it can happen on (yielding how far, from `doneAt()` of `work`).
+ */
+function* walkExits(
+  scripts: Map<string, ScriptInfo>,
+  cellsOf: Map<string, Map<number, { x: number; y: number }[]>>,
+  running: Paths["running"],
+  flags: Map<number, FlagUse[]>,
+  doneAt: () => number,
+  work: number,
+): Generator<number, { start: PlayerStart | null; exits: Exit[] }> {
+  let done = doneAt();
   const tables = new PathTables(scripts);
   const start = findStart(scripts, tables);
   const playerScreen = start ? { x: start.screenX, y: start.screenY } : { x: 4, y: 3 };
@@ -1324,6 +1498,7 @@ function* indexSteps(archive: LibArchive, texts: Record<string, string>): Genera
   // cell events and exits
   const exits: Exit[] = [];
   const memo = new Map<string, Ends>();
+  const records: WalkRecord[] = [];
   for (const info of scripts.values()) {
     const { model, key } = info;
     const mapsAt = running.mapsAt.get(key)!;
@@ -1343,8 +1518,8 @@ function* indexSteps(archive: LibArchive, texts: Record<string, string>): Genera
         const withCells = froms.filter((m) => cellsOf.get(m)?.get(ev.number - 40)?.length);
         if (withCells.length) froms = withCells;
       }
-      for (const from of froms) {
-        const map = maps.get(from);
+      for (const [f, from] of froms.entries()) {
+        if (f) yield (done + (4 * evDone) / model.events.length) / work;
         let trigger: Trigger;
         if (ev.number > 40) {
           const cells = cellsOf.get(from)?.get(ev.number - 40) ?? [];
@@ -1352,7 +1527,21 @@ function* indexSteps(archive: LibArchive, texts: Record<string, string>): Genera
         } else trigger = { kind: "person", id: ev.number };
         // where the ways through it end: maps shown (the first way to each place), the
         // same map, or lost after showing a map or switching script (somewhere the index cannot tell)
-        const ends = walk(tables, pathAt(tables, key, t, { map: from, screen: [playerScreen.x, playerScreen.y], flags: startFlags }), false, memo);
+        // (a walk of the last index, when it would go as it went: an edit walks again only what it changed)
+        const at = `${key}|${t}|${from}|${playerScreen.x},${playerScreen.y}|${String([...startFlags])}`;
+        const old = lastWalks.get(at)?.shift();
+        let ends: Ends;
+        if (old && replay(old, scripts, memo, tables)) {
+          ends = old.ends;
+          records.push(old);
+        } else {
+          tables.touched = new Map();
+          tables.log = [];
+          ends = walk(tables, pathAt(tables, key, t, { map: from, screen: [playerScreen.x, playerScreen.y], flags: startFlags }), false, memo);
+          records.push({ start: at, ends, touched: tables.touched, log: tables.log });
+          tables.touched = null;
+          tables.log = null;
+        }
         const { stays, unknown } = ends;
         const targets: Arrival[] = ends.targets.map((s) => ({
           map: s.map!,
@@ -1368,32 +1557,15 @@ function* indexSteps(archive: LibArchive, texts: Record<string, string>): Genera
         if (targets.length || unknown) {
           const exit: Exit = { from, trigger, script: key, event: ev.number, label: ev.label, targets, ...(unknown ? { unknown } : {}) };
           exits.push(exit);
-          map?.exits.push(exit);
-          for (const tk of new Set(targets.map((x) => x.map))) maps.get(tk)?.entrances.push(exit);
         }
       }
     }
     done += 4;
     yield done / work;
   }
-  for (const [mk, map] of maps) {
-    const cells = cellsOf.get(mk) ?? new Map();
-    // the scripts that can be running while the player walks here handle its cells
-    map.runBy = [...(runsOn.get(mk) ?? [])].sort(byScript);
-    for (const s of map.runBy) scripts.get(s)?.runsOn.push(mk);
-    for (const [n, list] of [...cells].sort((a, b) => a[0] - b[0])) {
-      const handlers = map.runBy.flatMap((s) => {
-        const m = scripts.get(s)!.model;
-        const e = m.events.find((x) => x.number === n + 40);
-        if (!e) return [];
-        const line = m.steps.find((x) => x.id === e.stepId)?.line ?? 0;
-        return [{ script: s, label: e.label, line }];
-      });
-      map.eventCells.push({ mapEvent: n, cells: list, handlers });
-    }
-  }
-
-  return { scripts, maps, start, placements, exits, flags, variables, refsTo, refsFrom, playerScreen };
+  lastWalks = new Map();
+  for (const r of records) lastWalks.set(r.start, [...(lastWalks.get(r.start) ?? []), r]);
+  return { start, exits };
 }
 
 // ---------------------------------------------------------------------------
