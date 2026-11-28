@@ -86,19 +86,36 @@ function matches(s: Snapshot, a: LibArchive, sources: Record<string, string>): b
  * the last `size` projects given. The result is shared: callers must not
  * change it (the world index and the problem list never are).
  */
-export function projectMemo<R>(fn: (a: LibArchive, sources: Record<string, string>) => R, size = 4): ((a: LibArchive, sources?: Record<string, string>) => R) & { clear(): void } {
+export function projectMemo<R>(
+  fn: (a: LibArchive, sources: Record<string, string>) => R,
+  size = 4,
+): ((a: LibArchive, sources?: Record<string, string>) => R) & {
+  clear(): void;
+  /** The remembered result, if any (nothing is computed). */
+  peek(a: LibArchive, sources?: Record<string, string>): R | undefined;
+  /** Remember a result computed elsewhere (fn's, a slice at a time). */
+  put(a: LibArchive, sources: Record<string, string>, r: R): void;
+} {
   let slots: { s: Snapshot; r: R }[] = [];
-  const memo = (a: LibArchive, sources: Record<string, string> = {}): R => {
+  const peek = (a: LibArchive, sources: Record<string, string> = {}): R | undefined => {
     const i = slots.findIndex((x) => matches(x.s, a, sources));
-    if (i >= 0) {
-      const hit = slots[i];
-      if (i > 0) slots = [hit, ...slots.slice(0, i), ...slots.slice(i + 1)];
-      return hit.r;
-    }
-    const r = fn(a, sources);
+    if (i < 0) return undefined;
+    const hit = slots[i];
+    if (i > 0) slots = [hit, ...slots.slice(0, i), ...slots.slice(i + 1)];
+    return hit.r;
+  };
+  const put = (a: LibArchive, sources: Record<string, string>, r: R) => {
     slots = [{ s: snapshot(a, sources), r }, ...slots].slice(0, size);
+  };
+  const memo = (a: LibArchive, sources: Record<string, string> = {}): R => {
+    const had = peek(a, sources);
+    if (had !== undefined) return had;
+    const r = fn(a, sources);
+    put(a, sources, r);
     return r;
   };
   memo.clear = () => void (slots = []);
+  memo.peek = peek;
+  memo.put = put;
   return memo;
 }

@@ -263,6 +263,18 @@ function whereOf(script: string, model: ScriptModel, i: number): Where {
   return { script, stepId: s.id, line: s.line, group: g?.label ?? null, events: g?.events ?? [], start: g?.start ?? false };
 }
 
+/** Per script model: each step's successors, and the map a loadmap shows (null elsewhere). */
+const graphs = new WeakMap<ScriptModel, { succ: number[][]; shows: (string | null)[] }>();
+function graphOf(model: ScriptModel): { succ: number[][]; shows: (string | null)[] } {
+  let g = graphs.get(model);
+  if (!g) {
+    const succ = model.steps.map((_, i) => successors(model, i));
+    const shows = model.steps.map((s) => (s.kind === "instruction" && s.op.name === "loadmap" ? resKey(2, num(s.values[0]), num(s.values[1])) : null));
+    graphs.set(model, (g = { succ, shows }));
+  }
+  return g;
+}
+
 /**
  * The maps current at each instruction: from the start (inherited: null) and
  * from each event (the maps the start code leaves). `inherited`: the maps the
@@ -271,17 +283,21 @@ function whereOf(script: string, model: ScriptModel, i: number): Where {
  */
 function mapsAtSteps(model: ScriptModel, inherited?: ReadonlySet<string>): Map<number, Set<string | null>> {
   const at = new Map<number, Set<string | null>>();
+  const { succ, shows } = graphOf(model);
   const run = (entry: number, initial: Set<string | null>) => {
-    const work: [number, string | null][] = [...initial].map((m) => [entry, m]);
-    while (work.length) {
-      const [i, m] = work.pop()!;
+    // (two stacks: the step and the map shown)
+    const steps: number[] = [];
+    const maps: (string | null)[] = [];
+    for (const m of initial) (steps.push(entry), maps.push(m));
+    while (steps.length) {
+      const i = steps.pop()!;
+      const m = maps.pop()!;
       let set = at.get(i);
       if (!set) at.set(i, (set = new Set()));
       if (set.has(m)) continue;
       set.add(m);
-      const s = model.steps[i];
-      const out = s.kind === "instruction" && s.op.name === "loadmap" ? resKey(2, num(s.values[0]), num(s.values[1])) : m;
-      for (const n of successors(model, i)) work.push([n, out]);
+      const out = shows[i] ?? m;
+      for (const n of succ[i]) (steps.push(n), maps.push(out));
     }
   };
   const entry = entryStep(model);
@@ -353,22 +369,28 @@ function runningMaps(scripts: Map<string, ScriptInfo>): { inherited: Map<string,
  */
 function controlMaps(model: ScriptModel, inherited: ReadonlySet<string>): Set<string> {
   const out = new Set<string>();
-  const seen = new Set<string>();
-  const work: [number, string | null][] = [];
+  const { succ, shows } = graphOf(model);
+  // the maps each step has been reached with
+  const seen: (Set<string | null> | undefined)[] = [];
+  const steps: number[] = [];
+  const maps: (string | null)[] = [];
   const enter = (i: number, m: string | null) => {
-    const k = `${i}|${m}`;
-    if (i < 0 || seen.has(k)) return;
-    seen.add(k);
-    work.push([i, m]);
+    if (i < 0) return;
+    const set = (seen[i] ??= new Set());
+    if (set.has(m)) return;
+    set.add(m);
+    steps.push(i);
+    maps.push(m);
   };
   const entry = entryStep(model);
   for (const m of [null, ...inherited]) enter(entry, m);
   const targets = model.events.flatMap((e) => (e.label ? [labelTarget(model, e.label)] : []));
-  while (work.length) {
-    const [i, m] = work.pop()!;
+  while (steps.length) {
+    const i = steps.pop()!;
+    const m = maps.pop()!;
     const s = model.steps[i];
-    const next = successors(model, i);
-    const here = s.kind === "instruction" && s.op.name === "loadmap" ? resKey(2, num(s.values[0]), num(s.values[1])) : m;
+    const next = succ[i];
+    const here = shows[i] ?? m;
     for (const n of next) enter(n, here);
     if (next.length || (s.kind === "instruction" && (s.op.name === "startchapter" || s.op.name === "gameover")) || here === null || out.has(here)) continue;
     // the player has control on `here`: any of the script's events can run there
@@ -406,7 +428,15 @@ function groupEntry(model: ScriptModel, g: EventGroup): number {
 }
 
 // --- paths through the scripts ----------------------------------------------
+//
+// A big game has many paths (伏魔圆梦's events walk over a million states),
+// so a state on a path is small: where it is (script, map, view, screen
+// place, party, call stack…), shared by the states at the same place, and its
+// step, variables and flags, the last two interned (a number stands for each
+// distinct set, in its order). Two states are the same when these numbers
+// are, exactly as when their text was compared.
 
+/** Where a path ends: its place and what it knows (as the index reads it). */
 interface PathState {
   script: string;
   i: number;
@@ -418,27 +448,10 @@ interface PathState {
   party: number | null;
   vars: Map<number, number>;
   flags: Map<number, boolean>;
-  /** Flags not in `flags` are clear (a new game) rather than unknown. */
-  flagsClear: boolean;
   load: Where | null;
   actor: Where | null;
-  certain: boolean;
   switches: number;
-  /** Where scripts run by callchapter go back to on return (innermost last). */
-  calls?: { script: string; i: number }[];
   flagsSet: number[];
-  /** Variables not in `vars` are 0: all of them (a new game), or only 200-239 (another script started). */
-  zero: "all" | "locals" | "none";
-  /** `vars` and `flags` as text, for telling states apart. */
-  vk: string;
-  fk: string;
-}
-
-/** A variable's value on a path, or undefined when unknown. */
-function getVar(st: PathState, k: number): number | undefined {
-  const v = st.vars.get(k);
-  if (v !== undefined) return Number.isNaN(v) ? undefined : v;
-  return st.zero === "all" || (st.zero === "locals" && k >= 200) ? 0 : undefined;
 }
 
 interface PathEnd {
@@ -449,208 +462,568 @@ interface PathEnd {
   switching?: boolean;
 }
 
+/** The place of a path: what changes seldom along it. */
+interface Place {
+  script: string;
+  model: ScriptModel | undefined;
+  map: string | null;
+  cam: [number, number] | null;
+  screen: [number, number] | null;
+  party: number | null;
+  /** Flags the path knows nothing of are clear (a new game) rather than unknown. */
+  flagsClear: boolean;
+  load: Where | null;
+  actor: Where | null;
+  switches: number;
+  /** Where scripts run by callchapter go back to on return (innermost last). */
+  calls: { script: string; i: number }[] | undefined;
+  /** Variables the path knows nothing of are 0: all of them (a new game), or only 200-239 (another script started). */
+  zero: "all" | "locals" | "none";
+  /** The script, map, view, screen place, `zero` and calls, interned (PathTables.place). */
+  id: number;
+  /** The map, view and screen place as text (an exit's target), once asked for. */
+  target?: string;
+}
+
+/** A state on a path: its place, step, variables and flags (interned), the flags set on the way (when the walk keeps them). */
+interface Walker {
+  p: Place;
+  i: number;
+  vid: number;
+  fid: number;
+  flagsSet: number[];
+}
+
+/**
+ * Where the paths of a walk end. Every end in order (`full`, for the start),
+ * or what an exit needs of them: the places the player gets control on with
+ * a map shown (the first end for each map, view and screen place, in order),
+ * whether some path gives control without showing a map (`stays`), and
+ * whether some path is lost after showing a map or switching script
+ * (`unknown`).
+ */
+class Ends {
+  readonly list: PathEnd[] = [];
+  readonly targets: Place[] = [];
+  private keys = new Set<string>();
+  stays = false;
+  unknown = false;
+  constructor(
+    private readonly tables: PathTables,
+    readonly full: boolean,
+  ) {}
+  add(w: Walker, how: PathEnd["how"], switching?: boolean): void {
+    if (this.full) {
+      this.list.push(this.tables.end(w, how, switching));
+      return;
+    }
+    const p = w.p;
+    if (how === "lost") {
+      if (p.load || p.switches > 0 || switching) this.unknown = true;
+    } else if (how === "control") this.target(p);
+  }
+  private target(p: Place): void {
+    if (!p.load || !p.map || !p.cam) {
+      this.stays = true;
+      return;
+    }
+    const k = (p.target ??= `${p.map}|${p.cam}|${p.screen}`);
+    if (this.keys.has(k)) return;
+    this.keys.add(k);
+    this.targets.push(p);
+  }
+  /** The ends of a walk taken from here (after a script switch). */
+  merge(sub: Ends): void {
+    for (const p of sub.targets) this.target(p);
+    if (sub.stays) this.stays = true;
+    if (sub.unknown) this.unknown = true;
+  }
+}
+
 const b8 = (v: number) => v & 0xff;
+
+/** Whether two variable sets have the same entries in the same order (NaN, unknown, equals NaN). */
+function sameEntries(a: Map<number, number>, b: Map<number, number>): boolean {
+  if (a.size !== b.size) return false;
+  const x = a.entries();
+  for (const [k, v] of b) {
+    const [k2, v2] = x.next().value as [number, number];
+    if (k !== k2 || !(v === v2 || (Number.isNaN(v) && Number.isNaN(v2)))) return false;
+  }
+  return true;
+}
+const ZERO = { all: 0, locals: 1, none: 2 } as const;
+
+/** The interned variable and flag sets and places of one index's walks (told apart by their text). */
+class PathTables {
+  private varIds = new Map<number, number[]>();
+  private varSets: Map<number, number>[] = [];
+  /** By variable set: the set after a change (by the change, a small number). */
+  private varSteps: Map<number, number>[] = [];
+  private varLocals = new Map<number, number>();
+  private flagIds = new Map<string, number>();
+  private flagSets: Map<number, boolean>[] = [];
+  private flagSteps = new Map<string, number>();
+  private placeIds = new Map<string, number>();
+  constructor(readonly scripts: Map<string, ScriptInfo>) {}
+
+  /** The id of a variable set (the same entries in the same order, the same id). */
+  vars(m: Map<number, number>): number {
+    // (by a hash of the entries in order, then compared entry by entry)
+    let h = 0x811c9dc5;
+    for (const [k, v] of m) {
+      h = Math.imul(h ^ k, 0x01000193);
+      h = Math.imul(h ^ (Number.isNaN(v) ? 0x1000 : v), 0x01000193);
+    }
+    h = Math.imul(h ^ m.size, 0x01000193);
+    const bucket = this.varIds.get(h);
+    if (bucket) {
+      for (const id of bucket) if (sameEntries(this.varSets[id], m)) return id;
+    }
+    const id = this.varSets.length;
+    this.varSets.push(m);
+    if (bucket) bucket.push(id);
+    else this.varIds.set(h, [id]);
+    return id;
+  }
+
+  flags(m: Map<number, boolean>): number {
+    const k = String([...m]);
+    let id = this.flagIds.get(k);
+    if (id === undefined) {
+      id = this.flagSets.length;
+      this.flagIds.set(k, id);
+      this.flagSets.push(m);
+    }
+    return id;
+  }
+
+  varSet(id: number): Map<number, number> {
+    return this.varSets[id];
+  }
+  flagSet(id: number): Map<number, boolean> {
+    return this.flagSets[id];
+  }
+
+  /** A variable's value on a path, or undefined when unknown. */
+  getVar(w: Walker, k: number): number | undefined {
+    const v = this.varSets[w.vid].get(k);
+    if (v !== undefined) return Number.isNaN(v) ? undefined : v;
+    const z = w.p.zero;
+    return z === "all" || (z === "locals" && k >= 200) ? 0 : undefined;
+  }
+
+  /** The path's variables with one changed (undefined: now unknown). */
+  withVar(w: Walker, k: number, v: number | undefined): number {
+    const zero = w.p.zero;
+    const key = (ZERO[zero] * 256 + k) * 257 + (v === undefined ? 0 : v + 1);
+    const steps = (this.varSteps[w.vid] ??= new Map());
+    let id = steps.get(key);
+    if (id === undefined) {
+      const out = new Map(this.varSets[w.vid]);
+      if (v === undefined) {
+        out.delete(k);
+        // unknown, though `zero` would say 0: keep it unknown by marking it
+        if (zero === "all" || (zero === "locals" && k >= 200)) out.set(k, NaN);
+      } else out.set(k, v);
+      id = this.vars(out);
+      steps.set(key, id);
+    }
+    return id;
+  }
+
+  /** The path's variables without 200-239 (another script started). */
+  globals(vid: number): number {
+    let id = this.varLocals.get(vid);
+    if (id === undefined) {
+      id = this.vars(new Map([...this.varSets[vid]].filter(([k]) => k < 200)));
+      this.varLocals.set(vid, id);
+    }
+    return id;
+  }
+
+  withFlag(fid: number, f: number, set: boolean): number {
+    const key = `${fid}|${f}|${set ? 1 : 0}`;
+    let id = this.flagSteps.get(key);
+    if (id === undefined) {
+      id = this.flags(new Map(this.flagSets[fid]).set(f, set));
+      this.flagSteps.set(key, id);
+    }
+    return id;
+  }
+
+  /** A place with some of it changed (its script's model and its id worked out again). */
+  place(from: Omit<Place, "id" | "model"> & { model?: ScriptModel }, patch: Partial<Place>): Place {
+    const p: Place = { ...from, ...patch, target: undefined } as Place;
+    if (patch.script !== undefined || !p.model) p.model = this.scripts.get(p.script)?.model;
+    const k = `${p.script}|${p.map}|${p.cam}|${p.screen}|${p.zero}|${p.calls?.map((c) => `${c.script}:${c.i}`) ?? ""}`;
+    let id = this.placeIds.get(k);
+    if (id === undefined) this.placeIds.set(k, (id = this.placeIds.size));
+    p.id = id;
+    return p;
+  }
+
+  /** A path end as the index reads it. */
+  end(w: Walker, how: PathEnd["how"], switching?: boolean): PathEnd {
+    const { p, i, vid, fid, flagsSet } = w;
+    const state: PathState = { script: p.script, i, map: p.map, cam: p.cam, screen: p.screen, party: p.party, vars: this.varSets[vid], flags: this.flagSets[fid], load: p.load, actor: p.actor, switches: p.switches, flagsSet };
+    return switching === undefined ? { state, how } : { state, how, switching };
+  }
+}
+
+/** Per script model: the next instruction after each step, and each label's instruction. */
+interface Flow {
+  fall: Int32Array;
+  labels: Map<string, number>;
+}
+const flows = new WeakMap<ScriptModel, Flow>();
+function flowOf(model: ScriptModel): Flow {
+  let f = flows.get(model);
+  if (!f) {
+    const n = model.steps.length;
+    const fall = new Int32Array(n);
+    let next = -1;
+    for (let j = n - 1; j >= 0; j--) {
+      fall[j] = next;
+      const k = model.steps[j].kind;
+      if (k === "instruction" || k === "data") next = j;
+    }
+    flows.set(model, (f = { fall, labels: new Map() }));
+  }
+  return f;
+}
+function labelAt(model: ScriptModel, flow: Flow, v: unknown): number {
+  if (typeof v !== "string") return -1;
+  let t = flow.labels.get(v);
+  if (t === undefined) flow.labels.set(v, (t = labelTarget(model, v)));
+  return t;
+}
+
+
+/**
+ * The states a walk has seen, by place, step, variables and flags: a hash
+ * set of number quadruples (open addressing). Emptied in a moment for the
+ * next walk (each slot remembers the walk that filled it), and kept for it:
+ * a walk takes one from `seenPool` and gives it back.
+ */
+class Seen {
+  private keys = new Int32Array(1024 * 4);
+  private stamp = new Int32Array(1024);
+  private now = 1;
+  private size = 0;
+  clear(): void {
+    this.now++;
+    this.size = 0;
+  }
+  /** Add a state; false when it was there. */
+  add(a: number, b: number, c: number, d: number): boolean {
+    if (this.size * 2 >= this.stamp.length) this.grow();
+    return this.put(a, b, c, d);
+  }
+  private put(a: number, b: number, c: number, d: number): boolean {
+    const { keys, stamp, now } = this;
+    const mask = stamp.length - 1;
+    let h = Math.imul(a ^ Math.imul(b, 0x9e3779b1), 0x85ebca6b);
+    h = Math.imul(h ^ c ^ (h >>> 13), 0xc2b2ae35);
+    h = Math.imul(h ^ d ^ (h >>> 16), 0x27d4eb2f);
+    h ^= h >>> 15;
+    for (let j = h & mask; ; j = (j + 1) & mask) {
+      const o = j * 4;
+      if (stamp[j] !== now) {
+        stamp[j] = now;
+        keys[o] = a;
+        keys[o + 1] = b;
+        keys[o + 2] = c;
+        keys[o + 3] = d;
+        this.size++;
+        return true;
+      }
+      if (keys[o] === a && keys[o + 1] === b && keys[o + 2] === c && keys[o + 3] === d) return false;
+    }
+  }
+  private grow() {
+    const { keys, stamp, now } = this;
+    this.keys = new Int32Array(keys.length * 2);
+    this.stamp = new Int32Array(stamp.length * 2);
+    this.size = 0;
+    for (let j = 0; j < stamp.length; j++) if (stamp[j] === now) this.put(keys[j * 4], keys[j * 4 + 1], keys[j * 4 + 2], keys[j * 4 + 3]);
+  }
+}
+const seenPool: Seen[] = [];
+
+/** The states a walk has still to take, in parallel lists (no object for each). */
+class WalkStack {
+  private ps: Place[] = [];
+  private is: number[] = [];
+  private vids: number[] = [];
+  private fids: number[] = [];
+  private fsets: number[][] = [];
+  n = 0;
+  push(p: Place, i: number, vid: number, fid: number, flagsSet: number[]): void {
+    const n = this.n++;
+    this.ps[n] = p;
+    this.is[n] = i;
+    this.vids[n] = vid;
+    this.fids[n] = fid;
+    this.fsets[n] = flagsSet;
+  }
+  /** Put the state at `k` (from the bottom) into `w`. */
+  read(k: number, w: Walker): void {
+    w.p = this.ps[k];
+    w.i = this.is[k];
+    w.vid = this.vids[k];
+    w.fid = this.fids[k];
+    w.flagsSet = this.fsets[k];
+  }
+  /** Take the top state into `w`. */
+  pop(w: Walker): void {
+    this.read(--this.n, w);
+  }
+}
 
 /**
  * Walk the scripts from a state, following startchapter into other scripts,
  * deciding branches whose flags / variables are known and taking both ways
  * of the others. `firstOnly`: stop at the first end (fallthrough first).
+ * `memo`: the walks after a script switch, by the state switched with.
  */
-function walk(scripts: Map<string, ScriptInfo>, from: PathState, firstOnly: boolean, memo?: Map<string, PathEnd[]>, budget = 4000): PathEnd[] {
-  const ends: PathEnd[] = [];
-  const stack: PathState[] = [from];
-  const seen = new Set<string>();
-  // maps are shared between states and copied when changed
-  const clone = (s: PathState, i: number, patch: Partial<PathState> = {}): PathState => ({ ...s, i, ...patch });
-  while (stack.length && budget-- > 0) {
-    const st = stack.pop()!;
-    const info = scripts.get(st.script);
-    const model = info?.model;
-    if (!model || st.i < 0 || st.i >= model.steps.length) {
-      ends.push({ state: st, how: "lost" });
+function walk(tables: PathTables, from: Walker, firstOnly: boolean, memo?: Map<string, Ends>, budget = 4000): Ends {
+  const seen = seenPool.pop() ?? new Seen();
+  seen.clear();
+  try {
+    return walkWith(tables, from, firstOnly, memo, budget, seen);
+  } finally {
+    seenPool.push(seen);
+  }
+}
+
+function walkWith(tables: PathTables, from: Walker, firstOnly: boolean, memo: Map<string, Ends> | undefined, budget: number, seen: Seen): Ends {
+  // (all the ends for the start, which follows one path; what the exits need for the rest)
+  const ends = new Ends(tables, firstOnly);
+  const keepFlags = firstOnly;
+  const stack = new WalkStack();
+  stack.push(from.p, from.i, from.vid, from.fid, from.flagsSet);
+  const scripts = tables.scripts;
+  // the state being taken (filled from the stack)
+  const w: Walker = { p: from.p, i: 0, vid: 0, fid: 0, flagsSet: from.flagsSet };
+  while (stack.n && budget-- > 0) {
+    stack.pop(w);
+    const p = w.p;
+    const model = p.model;
+    if (!model || w.i < 0 || w.i >= model.steps.length) {
+      ends.add(w, "lost");
       if (firstOnly) break;
       continue;
     }
-    const key = `${st.script}|${st.i}|${st.map}|${st.cam}|${st.screen}|${st.zero}|${st.vk}|${st.fk}|${st.calls?.map((c) => `${c.script}:${c.i}`) ?? ""}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const s = model.steps[st.i];
+    if (!seen.add(p.id, w.i, w.vid, w.fid)) continue;
+    const s = model.steps[w.i];
     if (s.kind !== "instruction") {
-      ends.push({ state: st, how: "lost" });
+      ends.add(w, "lost");
       if (firstOnly) break;
       continue;
     }
     const v = s.values;
-    const fall = () => {
-      // the next instruction in the text
-      for (let j = st.i + 1; j < model.steps.length; j++) if (model.steps[j].kind === "instruction" || model.steps[j].kind === "data") return j;
-      return -1;
-    };
-    const go = (j: number, patch: Partial<PathState> = {}) => (j >= 0 ? clone(st, j, patch) : null);
-    const push = (...xs: (PathState | null)[]) => {
-      // pushed last = explored first
-      for (const x of xs.reverse()) if (x) stack.push(x);
-    };
-    const label = (k: number) => (typeof v[k] === "string" ? labelTarget(model, v[k] as string) : -1);
-    const where = () => whereOf(st.script, model, st.i);
+    const flow = flowOf(model);
+    // the next instruction in the text
+    const fall = flow.fall[w.i];
+    const { vid, fid, flagsSet } = w;
+    // (pushed last = explored first)
     switch (s.op.name) {
       case "return":
-        if (st.calls?.length) {
+        if (p.calls?.length) {
           // a script run by callchapter hands back to its caller
-          const back = st.calls[st.calls.length - 1];
-          push(clone(st, back.i, { script: back.script, calls: st.calls.slice(0, -1) }));
+          const back = p.calls[p.calls.length - 1];
+          stack.push(tables.place(p, { script: back.script, calls: p.calls.slice(0, -1) }), back.i, vid, fid, flagsSet);
           continue;
         }
-        ends.push({ state: st, how: "control" });
+        ends.add(w, "control");
         if (firstOnly) return ends;
         continue;
       case "callback":
-        ends.push({ state: st, how: "control" });
+        ends.add(w, "control");
         if (firstOnly) return ends;
         continue;
       case "callchapter": {
         // runs another script from its start (the map, people and variables stay), then goes on here
-        const m = scripts.get(resKey(1, num(v[0]), num(v[1])))?.model;
-        if (!m || (st.calls?.length ?? 0) > 4) {
-          ends.push({ state: st, how: "lost", switching: true });
+        const target = resKey(1, num(v[0]), num(v[1]));
+        const m = scripts.get(target)?.model;
+        if (!m || (p.calls?.length ?? 0) > 4) {
+          ends.add(w, "lost", true);
           if (firstOnly) return ends;
           continue;
         }
-        push(clone(st, entryStep(m), { script: resKey(1, num(v[0]), num(v[1])), calls: [...(st.calls ?? []), { script: st.script, i: fall() }] }));
+        stack.push(tables.place(p, { script: target, calls: [...(p.calls ?? []), { script: p.script, i: fall }] }), entryStep(m), vid, fid, flagsSet);
         continue;
       }
       case "gameover":
-        ends.push({ state: st, how: "gameover" });
+        ends.add(w, "gameover");
         if (firstOnly) return ends;
         continue;
-      case "loadmap": {
-        const cam: [number, number] = [num(v[2]), num(v[3])];
-        push(go(fall(), { map: resKey(2, num(v[0]), num(v[1])), cam, load: where() }));
+      case "loadmap":
+        if (fall >= 0) stack.push(tables.place(p, { map: resKey(2, num(v[0]), num(v[1])), cam: [num(v[2]), num(v[3])], load: whereOf(p.script, model, w.i) }), fall, vid, fid, flagsSet);
         continue;
-      }
       case "createactor": {
-        const first = st.party === 0;
-        push(go(fall(), { party: st.party === null ? null : st.party + 1, ...(first ? { screen: [num(v[1]), num(v[2])] as [number, number], actor: where() } : {}) }));
+        if (fall < 0) continue;
+        const party = p.party === null ? null : p.party + 1;
+        const q = p.party === 0 ? tables.place(p, { party, screen: [num(v[1]), num(v[2])], actor: whereOf(p.script, model, w.i) }) : tables.place(p, { party });
+        stack.push(q, fall, vid, fid, flagsSet);
         continue;
       }
       case "screens": {
+        if (fall < 0) continue;
         const cam: [number, number] = [num(v[0]), num(v[1])];
-        const screen: [number, number] | null = st.screen && st.cam ? [st.screen[0] + st.cam[0] - cam[0], st.screen[1] + st.cam[1] - cam[1]] : st.screen;
-        push(go(fall(), { cam, screen }));
+        stack.push(tables.place(p, { cam, screen: p.screen && p.cam ? [p.screen[0] + p.cam[0] - cam[0], p.screen[1] + p.cam[1] - cam[1]] : p.screen }), fall, vid, fid, flagsSet);
         continue;
       }
       case "startchapter": {
         const target = resKey(1, num(v[0]), num(v[1]));
         const m = scripts.get(target)?.model;
-        if (!m || st.switches > 8) {
-          ends.push({ state: st, how: "lost", switching: true });
+        if (!m || p.switches > 8) {
+          ends.add(w, "lost", true);
           if (firstOnly) return ends;
           continue;
         }
-        const vars = new Map([...st.vars].filter(([k]) => k < 200));
-        const n = clone(st, entryStep(m), { script: target, switches: st.switches + 1, calls: undefined, vars, vk: String([...vars]), zero: st.zero === "all" ? "all" : "locals" });
+        const n: Walker = {
+          p: tables.place(p, { script: target, switches: p.switches + 1, calls: undefined, zero: p.zero === "all" ? "all" : "locals" }),
+          i: entryStep(m),
+          vid: tables.globals(vid),
+          fid,
+          flagsSet,
+        };
         if (!memo || firstOnly) {
-          push(n);
+          stack.push(n.p, n.i, n.vid, n.fid, n.flagsSet);
           continue;
         }
         // the rest of the path runs in the other script: walk it once for each way in
-        const mk = `${target}|${n.map}|${n.cam}|${n.screen}|${n.party}|${n.load?.script}:${n.load?.stepId}|${n.zero}|${n.vk}|${n.fk}`;
+        const q = n.p;
+        const mk = `${target}|${q.map}|${q.cam}|${q.screen}|${q.party}|${q.load?.script}:${q.load?.stepId}|${q.zero}|${n.vid}|${n.fid}`;
         let sub = memo.get(mk);
         if (!sub) {
-          memo.set(mk, []); // a loop of script switches ends here
-          sub = walk(scripts, { ...n, certain: true }, false, memo, budget);
+          memo.set(mk, new Ends(tables, false)); // a loop of script switches ends here
+          sub = walk(tables, n, false, memo, budget);
           memo.set(mk, sub);
         }
-        for (const e of sub) ends.push({ how: e.how, switching: e.switching, state: { ...e.state, certain: e.state.certain && st.certain } });
+        ends.merge(sub);
         continue;
       }
       case "set":
       case "add":
       case "sub": {
-        const old = getVar(st, b8(num(v[0])));
+        if (fall < 0) continue;
+        const k = b8(num(v[0]));
+        const old = tables.getVar(w, k);
         const val = s.op.name === "set" ? b8(num(v[1])) : old === undefined ? undefined : b8(s.op.name === "add" ? old + num(v[1]) : old - num(v[1]));
-        push(go(fall(), withVar(st, b8(num(v[0])), val)));
+        stack.push(p, fall, tables.withVar(w, k, val), fid, flagsSet);
         continue;
       }
-      case "setto": {
-        push(go(fall(), withVar(st, b8(num(v[1])), getVar(st, b8(num(v[0]))))));
+      case "setto":
+        if (fall >= 0) stack.push(p, fall, tables.withVar(w, b8(num(v[1])), tables.getVar(w, b8(num(v[0])))), fid, flagsSet);
         continue;
-      }
-      case "menu": {
-        push(go(fall(), withVar(st, b8(num(v[0])), undefined)));
+      case "menu":
+        if (fall >= 0) stack.push(p, fall, tables.withVar(w, b8(num(v[0])), undefined), fid, flagsSet);
         continue;
-      }
       case "setevent":
       case "clrevent": {
+        if (fall < 0) continue;
         const set = s.op.name === "setevent";
-        const flags = new Map(st.flags).set(num(v[0]), set);
-        push(go(fall(), { flags, fk: String([...flags]), ...(set ? { flagsSet: [...st.flagsSet, num(v[0])] } : {}) }));
+        stack.push(p, fall, vid, tables.withFlag(fid, num(v[0]), set), set && keepFlags ? [...flagsSet, num(v[0])] : flagsSet);
         continue;
       }
       case "if": {
-        const known = st.flags.get(num(v[0])) ?? (st.flagsClear ? false : undefined);
-        if (known === true) push(go(label(1)));
-        else if (known === false) push(go(fall()));
-        else push(go(fall(), { certain: false }), go(label(1), { certain: false }));
+        const known = tables.flagSet(fid).get(num(v[0])) ?? (p.flagsClear ? false : undefined);
+        const j = labelAt(model, flow, v[1]);
+        if (known === true) {
+          if (j >= 0) stack.push(p, j, vid, fid, flagsSet);
+        } else if (known === false) {
+          if (fall >= 0) stack.push(p, fall, vid, fid, flagsSet);
+        } else {
+          if (j >= 0) stack.push(p, j, vid, fid, flagsSet);
+          if (fall >= 0) stack.push(p, fall, vid, fid, flagsSet);
+        }
         continue;
       }
       case "ifcmp": {
-        const known = getVar(st, b8(num(v[0])));
-        if (known !== undefined) push(go(known === b8(num(v[1])) ? label(2) : fall()));
-        else push(go(fall(), { certain: false }), go(label(2), { certain: false }));
+        const known = tables.getVar(w, b8(num(v[0])));
+        if (known !== undefined) {
+          const j = known === b8(num(v[1])) ? labelAt(model, flow, v[2]) : fall;
+          if (j >= 0) stack.push(p, j, vid, fid, flagsSet);
+        } else {
+          const j = labelAt(model, flow, v[2]);
+          if (j >= 0) stack.push(p, j, vid, fid, flagsSet);
+          if (fall >= 0) stack.push(p, fall, vid, fid, flagsSet);
+        }
         continue;
       }
       case "discmp": {
-        const known = getVar(st, b8(num(v[0])));
+        const known = tables.getVar(w, b8(num(v[0])));
         const value = b8(num(v[1]));
-        if (known !== undefined) push(go(known < value ? label(2) : known > value ? label(3) : fall()));
-        else push(go(fall(), { certain: false }), go(label(2), { certain: false }), go(label(3), { certain: false }));
+        if (known !== undefined) {
+          const j = known < value ? labelAt(model, flow, v[2]) : known > value ? labelAt(model, flow, v[3]) : fall;
+          if (j >= 0) stack.push(p, j, vid, fid, flagsSet);
+        } else {
+          const c = labelAt(model, flow, v[3]);
+          if (c >= 0) stack.push(p, c, vid, fid, flagsSet);
+          const b = labelAt(model, flow, v[2]);
+          if (b >= 0) stack.push(p, b, vid, fid, flagsSet);
+          if (fall >= 0) stack.push(p, fall, vid, fid, flagsSet);
+        }
         continue;
       }
-      case "enterfight":
-        push(go(label(14), { certain: false }), go(label(13), { certain: false }));
+      case "enterfight": {
+        const b = labelAt(model, flow, v[13]);
+        if (b >= 0) stack.push(p, b, vid, fid, flagsSet);
+        const a = labelAt(model, flow, v[14]);
+        if (a >= 0) stack.push(p, a, vid, fid, flagsSet);
         continue;
+      }
       default: {
         if (s.command.flow === "branch") {
-          push(go(fall(), { certain: false }), ...s.op.args.map((k, a) => (k === "addr" ? go(label(a), { certain: false }) : null)));
+          const args = s.op.args;
+          for (let a = args.length - 1; a >= 0; a--) {
+            if (args[a] !== "addr") continue;
+            const j = labelAt(model, flow, v[a]);
+            if (j >= 0) stack.push(p, j, vid, fid, flagsSet);
+          }
+          if (fall >= 0) stack.push(p, fall, vid, fid, flagsSet);
           continue;
         }
-        const succ = successors(model, st.i);
+        const succ = successors(model, w.i);
         if (!succ.length) {
-          ends.push({ state: st, how: "lost" });
+          ends.add(w, "lost");
           if (firstOnly) return ends;
           continue;
         }
-        push(...succ.map((n) => clone(st, n)));
+        for (let k = succ.length - 1; k >= 0; k--) stack.push(p, succ[k], vid, fid, flagsSet);
       }
     }
   }
   // out of budget: the ways not walked lead somewhere unknown
-  for (const st of stack) ends.push({ state: st, how: "lost" });
+  for (let k = 0; k < stack.n; k++) {
+    stack.read(k, w);
+    ends.add(w, "lost");
+  }
   return ends;
 }
 
-/** A path's variables with one changed (undefined: now unknown); the old map is left alone. */
-function withVar(st: PathState, k: number, v: number | undefined): { vars: Map<number, number>; vk: string } {
-  const out = new Map(st.vars);
-  if (v === undefined) {
-    out.delete(k);
-    // unknown, though `zero` would say 0: keep it unknown by marking it
-    if (st.zero === "all" || (st.zero === "locals" && k >= 200)) out.set(k, NaN);
-  } else out.set(k, v);
-  return { vars: out, vk: String([...out]) };
-}
-
-/** A new path state at a script's step. */
-function pathAt(script: string, i: number, o: Partial<PathState> = {}): PathState {
-  return { script, i, map: null, cam: null, screen: null, party: null, vars: new Map(), flags: new Map(), flagsClear: false, load: null, actor: null, certain: true, switches: 0, flagsSet: [], zero: "none", vk: "", fk: "", ...o };
+/** A new path at a script's step. */
+function pathAt(
+  tables: PathTables,
+  script: string,
+  i: number,
+  o: { map?: string; screen?: [number, number]; flags?: Map<number, boolean>; zero?: Place["zero"]; party?: number; flagsClear?: boolean } = {},
+): Walker {
+  const p = tables.place(
+    { script, map: o.map ?? null, cam: null, screen: o.screen ?? null, party: o.party ?? null, flagsClear: o.flagsClear ?? false, load: null, actor: null, switches: 0, calls: undefined, zero: o.zero ?? "none" },
+    { script },
+  );
+  return { p, i, vid: tables.vars(new Map()), fid: tables.flags(o.flags ?? new Map()), flagsSet: [] };
 }
 
 /** Script 1-1 from a new game: every flag clear, every variable 0, no party. */
-function findStart(scripts: Map<string, ScriptInfo>): PlayerStart | null {
+function findStart(scripts: Map<string, ScriptInfo>, tables: PathTables): PlayerStart | null {
   const first = scripts.get("1-1-1");
   if (!first) return null;
-  const ends = walk(scripts, pathAt("1-1-1", entryStep(first.model), { zero: "all", party: 0, flagsClear: true }), true);
+  const ends = walk(tables, pathAt(tables, "1-1-1", entryStep(first.model), { zero: "all", party: 0, flagsClear: true }), true).list;
   const end = ends.find((e) => e.how === "control") ?? ends[0];
   if (!end || !end.state.map || !end.state.cam || !end.state.load) return null;
   const screen = end.state.screen ?? [4, 3];
@@ -679,9 +1052,74 @@ export function buildWorld(archive: LibArchive, sources: Record<string, string> 
   return worldMemo(archive, sources);
 }
 
+/**
+ * buildWorld a slice at a time, for a loading screen: `pause` is awaited
+ * between slices (it decides when to let the page paint; a slice is a few
+ * scripts, or one event's paths), `progress` hears how far it is (0-1). The
+ * index is remembered as buildWorld's is.
+ */
+export async function buildWorldSliced(
+  archive: LibArchive,
+  sources: Record<string, string>,
+  pause: () => Promise<void>,
+  progress?: (part: number) => void,
+): Promise<WorldIndex> {
+  const had = worldMemo.peek(archive, sources);
+  if (had) return had;
+  const texts = shownTexts(archive, sources);
+  let core = coreMemo.peek(archive, texts);
+  if (!core) {
+    const steps = indexSteps(archive, texts);
+    for (;;) {
+      const r = steps.next();
+      if (r.done) {
+        core = r.value;
+        break;
+      }
+      progress?.(r.value);
+      await pause();
+    }
+    coreMemo.put(archive, texts, core);
+  }
+  const w = withAuthored(core, sources);
+  worldMemo.put(archive, sources, w);
+  return w;
+}
+
 // (the editor asks for the same project's index from many places: it is
-// built once per content, memo.ts; its readers never change it)
-const worldMemo = projectMemo(buildWorldUncached, 6);
+// built once per content, memo.ts; its readers never change it. It is built
+// from the text each script is shown with, so the index with the authors'
+// texts and the one with every script's text (wizards.ts projectWorld) are
+// built once; only which texts are the authors' own differs.)
+const worldMemo = projectMemo((a, sources) => withAuthored(coreMemo(a, shownTexts(a, sources)), sources), 6);
+const coreMemo = projectMemo((a, texts) => runSteps(indexSteps(a, texts)), 4);
+
+/** Every script's text as the editor shows it (the author's while it assembles to the bytes, else a disassembly). */
+function shownTexts(archive: LibArchive, sources: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const e of archive.entries) {
+    if (e.resType !== 1) continue;
+    const key = resKey(1, e.type, e.index);
+    out[key] = scriptSource(e.data, sources[key]);
+  }
+  return out;
+}
+
+/** The index with the scripts whose text is the author's own marked so. */
+function withAuthored(w: WorldIndex, sources: Record<string, string>): WorldIndex {
+  let any = false;
+  for (const [k, s] of w.scripts) if (s.source === sources[k]) any = true;
+  if (!any) return w;
+  return { ...w, scripts: new Map([...w.scripts].map(([k, s]) => [k, s.source === sources[k] ? { ...s, authored: true } : s])) };
+}
+
+/** Run a generator to its end. */
+function runSteps<R>(g: Generator<unknown, R>): R {
+  for (;;) {
+    const r = g.next();
+    if (r.done) return r.value;
+  }
+}
 // (and each script's model by its text: the index with the authors' texts
 // and the one with every script's text read the same scripts; models are
 // never changed, edits make new ones)
@@ -692,16 +1130,26 @@ function modelOf(source: string): ScriptModel {
   return m;
 }
 
-function buildWorldUncached(archive: LibArchive, sources: Record<string, string>): WorldIndex {
+/**
+ * Index a project whose scripts are shown with `texts` (shownTexts; none is
+ * marked the author's: withAuthored). It yields now and then, how far it is
+ * (0-1): a script read, a script's lines indexed, an event's paths walked.
+ */
+function* indexSteps(archive: LibArchive, texts: Record<string, string>): Generator<number, WorldIndex> {
   const scripts = new Map<string, ScriptInfo>();
+  const scriptCount = archive.entries.filter((e) => e.resType === 1).length;
+  // (how far: reading, indexing and walking each script, the walks weighing most)
+  const work = Math.max(1, scriptCount * 6);
+  let done = 0;
   for (const e of archive.entries) {
     if (e.resType !== 1) continue;
     const key = resKey(1, e.type, e.index);
-    const source = scriptSource(e.data, sources[key]);
+    const source = texts[key] ?? scriptSource(e.data);
     const model = modelOf(source);
     const maps = new Set<string>();
     for (const s of model.steps) if (s.kind === "instruction" && s.op.name === "loadmap") maps.add(resKey(2, num(s.values[0]), num(s.values[1])));
-    scripts.set(key, { key, entry: e, source, model, authored: source === sources[key], maps: [...maps], runsOn: [] });
+    scripts.set(key, { key, entry: e, source, model, authored: false, maps: [...maps], runsOn: [] });
+    yield ++done / work;
   }
 
   const maps = new Map<string, MapInfo>();
@@ -753,6 +1201,7 @@ function buildWorldUncached(archive: LibArchive, sources: Record<string, string>
   for (const [key, inherited] of running.inherited) {
     for (const m of controlMaps(scripts.get(key)!.model, inherited)) runsOn.set(m, new Set([...(runsOn.get(m) ?? []), key]));
   }
+  yield done / work;
   const mapsAtOf = new Map<string, Map<number, Set<string | null>>>();
   for (const info of scripts.values()) {
     const { model, key } = info;
@@ -824,6 +1273,7 @@ function buildWorldUncached(archive: LibArchive, sources: Record<string, string>
       }
       for (const r of operandRefs(s.op.name, v)) addRef({ from: key, target: resKey(r.resType, r.type, r.index), via: "script", where: where(), operand: r.operand, ...(r.pair !== undefined ? { pair: r.pair } : {}) });
     });
+    yield ++done / work;
   }
 
   // resources: fields, tilesets, spell lists, by-number links
@@ -862,7 +1312,9 @@ function buildWorldUncached(archive: LibArchive, sources: Record<string, string>
     }
   }
 
-  const start = findStart(scripts);
+  yield done / work;
+  const tables = new PathTables(scripts);
+  const start = findStart(scripts, tables);
   const playerScreen = start ? { x: start.screenX, y: start.screenY } : { x: 4, y: 3 };
   // flags the start sets stay set for exits, unless some script clears them
   // again (the first quest's flag is cleared once it is done, and the way it
@@ -871,11 +1323,13 @@ function buildWorldUncached(archive: LibArchive, sources: Record<string, string>
 
   // cell events and exits
   const exits: Exit[] = [];
-  const memo = new Map<string, PathEnd[]>();
+  const memo = new Map<string, Ends>();
   for (const info of scripts.values()) {
     const { model, key } = info;
     const mapsAt = running.mapsAt.get(key)!;
+    let evDone = 0;
     for (const ev of model.events) {
+      if (evDone++) yield (done + (4 * evDone) / model.events.length) / work;
       if (!ev.label) continue;
       const t = labelTarget(model, ev.label);
       if (t < 0) continue;
@@ -896,25 +1350,19 @@ function buildWorldUncached(archive: LibArchive, sources: Record<string, string>
           const cells = cellsOf.get(from)?.get(ev.number - 40) ?? [];
           trigger = { kind: "tile", mapEvent: ev.number - 40, cells };
         } else trigger = { kind: "person", id: ev.number };
-        const ends = walk(scripts, pathAt(key, t, { map: from, screen: [playerScreen.x, playerScreen.y], flags: startFlags, fk: String([...startFlags]) }), false, memo);
-        const targets: Arrival[] = [];
-        const seen = new Set<string>();
-        let stays = false;
-        let unknown = false;
-        for (const e of ends) {
-          const s = e.state;
-          // lost after showing a map or switching script: it goes somewhere the index cannot tell
-          if (e.how === "lost" && (s.load || s.switches > 0 || e.switching)) unknown = true;
-          if (e.how !== "control") continue;
-          if (!s.load || !s.map || !s.cam) {
-            stays = true;
-            continue;
-          }
-          const k = `${s.map}|${s.cam}|${s.screen}`;
-          if (seen.has(k)) continue;
-          seen.add(k);
-          targets.push({ map: s.map, cameraX: s.cam[0], cameraY: s.cam[1], x: s.screen ? s.cam[0] + s.screen[0] : null, y: s.screen ? s.cam[1] + s.screen[1] : null, load: s.load, certain: false });
-        }
+        // where the ways through it end: maps shown (the first way to each place), the
+        // same map, or lost after showing a map or switching script (somewhere the index cannot tell)
+        const ends = walk(tables, pathAt(tables, key, t, { map: from, screen: [playerScreen.x, playerScreen.y], flags: startFlags }), false, memo);
+        const { stays, unknown } = ends;
+        const targets: Arrival[] = ends.targets.map((s) => ({
+          map: s.map!,
+          cameraX: s.cam![0],
+          cameraY: s.cam![1],
+          x: s.screen ? s.cam![0] + s.screen[0] : null,
+          y: s.screen ? s.cam![1] + s.screen[1] : null,
+          load: s.load!,
+          certain: false,
+        }));
         // certain: every way through the event ends there
         if (targets.length === 1 && !stays && !unknown) targets[0].certain = true;
         if (targets.length || unknown) {
@@ -925,6 +1373,8 @@ function buildWorldUncached(archive: LibArchive, sources: Record<string, string>
         }
       }
     }
+    done += 4;
+    yield done / work;
   }
   for (const [mk, map] of maps) {
     const cells = cellsOf.get(mk) ?? new Map();
