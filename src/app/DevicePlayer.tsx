@@ -163,6 +163,8 @@ export function DevicePlayer({ game, os: wanted, onExit }: Props) {
   const [zoom, changeZoom] = useZoom();
   const [showPad, setShowPad] = useState(() => pref("keypad", matchMedia("(pointer: coarse)").matches ? "on" : "off") === "on");
   const [optionsOpen, setOptionsOpen] = useState(false);
+  /** Paused by the player (the pause button or the Pause key): the game holds until resumed. */
+  const [held, setHeld] = useState(false);
   useSheetFocus(optionsOpen, () => setOptionsOpen(false));
   const touchDevice = useMedia(TOUCH_QUERY);
   const touch = showPad && touchDevice;
@@ -172,8 +174,8 @@ export function DevicePlayer({ game, os: wanted, onExit }: Props) {
   // the loop reads these without restarting
   /** The HD text style, when text is drawn in HD (only on Fulu, which knows where the text is). */
   const hd: TextStyle | null = onFulu && text.look === "hd" ? text.hdChinese : null;
-  const live = useRef({ speed, paletteId, effect, scale, paused: optionsOpen || debugOpen, hd, letters: text.hdEnglish, view });
-  live.current = { speed, paletteId, effect, scale, paused: optionsOpen || debugOpen, hd, letters: text.hdEnglish, view };
+  const live = useRef({ speed, paletteId, effect, scale, paused: optionsOpen || debugOpen || held, hd, letters: text.hdEnglish, view });
+  live.current = { speed, paletteId, effect, scale, paused: optionsOpen || debugOpen || held, hd, letters: text.hdEnglish, view };
   const textRef = useRef(dt);
   textRef.current = dt;
   const loadText = useRef(pt.loading);
@@ -460,10 +462,23 @@ export function DevicePlayer({ game, os: wanted, onExit }: Props) {
       setDebugOpen(true);
     }, [releaseKeys]),
   );
+  const heldRef = useRef(held);
+  heldRef.current = held;
   const debugRef = useRef(debugOpen);
   debugRef.current = debugOpen;
+  /** Pause or resume; keys held at the moment are let go, so nothing stays pressed while paused. */
+  const togglePause = useCallback(() => {
+    releaseKeys();
+    setHeld((h) => !h);
+  }, [releaseKeys]);
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
+      // the Pause key pauses and resumes (Esc also resumes)
+      if (e.code === "Pause" || (e.code === "Escape" && heldRef.current)) {
+        e.preventDefault();
+        if (!e.repeat) togglePause();
+        return;
+      }
       const t = e.target as HTMLElement;
       // (from the empty Chinese box, the device's keys that do not type go to the device)
       if (t?.closest?.("input, select, textarea") && (t !== typingBox.current || typingBox.current.value || e.isComposing || e.keyCode === 229 || !THROUGH_BOX.has(e.code))) return;
@@ -487,7 +502,7 @@ export function DevicePlayer({ game, os: wanted, onExit }: Props) {
       window.removeEventListener("keyup", up);
       releaseKeys();
     };
-  }, [keyDown, keyUp, releaseKeys]);
+  }, [keyDown, keyUp, releaseKeys, togglePause]);
 
   // The phone layout covers the page; stop the page behind it scrolling.
   useEffect(() => {
@@ -745,6 +760,11 @@ export function DevicePlayer({ game, os: wanted, onExit }: Props) {
             ←
           </button>
           <span className="title">{title}</span>
+          {status.kind === "running" && (
+            <button className="tb-btn" onClick={togglePause} aria-pressed={held} aria-label={held ? pt.resume : pt.pause} title={held ? pt.resume : pt.pause}>
+              {held ? "▶" : "❚❚"}
+            </button>
+          )}
           {canFullscreen && (
             <button className="tb-btn" onClick={toggleFullscreen} aria-label={pt.fullscreen} title={pt.fullscreen}>
               ⛶
@@ -765,6 +785,11 @@ export function DevicePlayer({ game, os: wanted, onExit }: Props) {
           <div className="spacer" />
           {speedField}
           <span className="tb-opt">{screen}</span>
+          {status.kind === "running" && (
+            <button className="ghost" onClick={togglePause} aria-pressed={held} title={(held ? pt.resume : pt.pause) + " (Pause)"}>
+              {held ? "▶ " + pt.resume : "❚❚ " + pt.pause}
+            </button>
+          )}
           <button className="ghost" onClick={toggleFullscreen} title={pt.fullscreen} aria-label={pt.fullscreen}>
             ⛶
           </button>
@@ -782,6 +807,12 @@ export function DevicePlayer({ game, os: wanted, onExit }: Props) {
               {...hold.bind}
             />
             {hold.ring}
+            {held && status.kind === "running" && (
+              <button className="pause-veil" onClick={togglePause} aria-label={pt.resume}>
+                <span>{pt.pausedShort}</span>
+                <small>{pt.tapToResume}</small>
+              </button>
+            )}
             {status.kind !== "running" && status.kind !== "error" && (
               <LoadingScreen
                 compact

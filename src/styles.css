@@ -350,6 +350,34 @@ footer {
   image-rendering: auto;
 }
 
+/* paused by the player: the screen dimmed under a word, a tap resumes */
+.pause-veil {
+  all: unset;
+  position: absolute;
+  inset: 8px;
+  display: grid;
+  place-content: center;
+  gap: 6px;
+  text-align: center;
+  cursor: pointer;
+  background: rgb(10 10 12 / 0.55);
+  color: #f3f1ec;
+  border-radius: 3px;
+}
+.pause-veil span {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+.pause-veil small {
+  font-size: 13px;
+  opacity: 0.85;
+}
+.pause-veil:focus-visible {
+  outline: 2px solid var(--lcd, #a7ba82);
+  outline-offset: 2px;
+}
+
 .crash {
   position: absolute;
   inset: 8px;
