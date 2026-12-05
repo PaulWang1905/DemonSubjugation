@@ -6,6 +6,8 @@ import { useSiteLang } from "./siteLang";
 interface Props {
   busy: boolean;
   onImport: (files: File[]) => Promise<unknown> | void;
+  /** Shown in the Games page's panel, under that row's own heading. */
+  inPanel?: boolean;
 }
 
 const LAST = "fmj-react:remoteLink";
@@ -53,7 +55,7 @@ const local = () => localStorage;
  * filtered and games picked one by one. The files come from third parties:
  * nothing loads until the visitor has ticked that they understand this.
  */
-export function RemoteAdd({ busy, onImport }: Props) {
+export function RemoteAdd({ busy, onImport, inPanel }: Props) {
   const [link, setLink] = useState(() => read(local, LAST));
   const [agreed, setAgreed] = useState(() => read(session, AGREED) === "1");
   const [rereading, setRereading] = useState(false);
@@ -134,11 +136,13 @@ export function RemoteAdd({ busy, onImport }: Props) {
   const shownFiles = shown.filter((e) => e.type === "file" && !done.has(e.url));
 
   return (
-    <section className="remote" id="add-link" aria-labelledby="remote-h">
+    <section className="remote" id={inPanel ? undefined : "add-link"} aria-labelledby={inPanel ? "g-link-h" : "remote-h"}>
       <header className="remote-top">
-        <h2 id="remote-h" className="remote-h">
-          {t.label}
-        </h2>
+        {!inPanel && (
+          <h2 id="remote-h" className="remote-h">
+            {t.label}
+          </h2>
+        )}
         <p className="remote-lead">{t.lead}</p>
       </header>
 

@@ -3800,6 +3800,68 @@ html:lang(zh-CN) .g-head h1 {
   color: inherit;
 }
 
+/* -- the game played last: big, first on the page, one Play -- */
+.g-continue {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  margin-top: clamp(28px, 4vw, 48px);
+  border: 1px solid var(--ink);
+}
+.g-continue-art.g-art {
+  aspect-ratio: 2 / 1;
+  margin: 16px;
+}
+.g-continue .g-logo {
+  font-size: clamp(18px, 2.6vw, 34px);
+}
+.g-continue-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  min-width: 0;
+  padding: clamp(20px, 3vw, 40px);
+}
+.g-continue-body p {
+  margin: 0;
+}
+.g-continue-body .h-kicker,
+.g-continue-body .h-meta {
+  color: var(--muted);
+}
+.g-continue h2 {
+  margin: 0;
+  font-size: clamp(34px, 4.4vw, 64px);
+  font-weight: 640;
+  line-height: 0.95;
+  letter-spacing: -0.045em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html:lang(zh-CN) .g-continue h2 {
+  letter-spacing: -0.02em;
+}
+.g-continue-play.g-play {
+  max-width: 380px;
+  margin-top: 10px;
+}
+@media (max-width: 760px) {
+  .g-continue {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .g-continue-art.g-art {
+    aspect-ratio: 3 / 1;
+    margin: 12px 12px 0;
+  }
+  .g-continue-body {
+    padding: 16px 12px 16px;
+  }
+  .g-continue-play.g-play {
+    max-width: none;
+  }
+}
+
 /* -- the library -- */
 .g-shelf {
   padding-top: clamp(40px, 5vw, 72px);
@@ -5380,8 +5442,74 @@ p.f-prose {
 .g-to-link {
   color: var(--ink);
 }
+/* (a button that reads as the head's small link) */
+button.g-to-link {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
 .g-link-sec {
   margin: 0 0 56px;
+}
+
+/* adding from a link, folded: one row under a rule, after the games; its
+   button opens the panel (the disclaimer to tick, the collection, your own link) */
+.g-link-row {
+  margin-top: clamp(40px, 5vw, 72px);
+  border-top: 1px solid var(--ink);
+  scroll-margin-top: 72px;
+}
+.g-link-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 28px;
+  padding: 18px 0;
+}
+.g-link-title {
+  margin: 0;
+  font: 620 22px/1.1 var(--font-sans);
+  letter-spacing: -0.02em;
+}
+.g-link-text {
+  flex: 1 1 300px;
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.g-link-open {
+  min-width: 220px;
+  background: transparent;
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.g-link-open[aria-expanded="true"] {
+  min-width: 0;
+}
+@media (hover: hover) {
+  .g-link-open:hover {
+    background: var(--h-lcd);
+    border-color: var(--h-lcd);
+    color: var(--h-ink);
+  }
+}
+.g-link-row .g-link-sec {
+  margin: 0 0 8px;
+}
+.g-link-row .g-link-sec .remote {
+  padding-top: 4px;
+  border-top: 0;
+}
+@media (max-width: 760px) {
+  .g-link-open {
+    width: 100%;
+    min-width: 0;
+  }
 }
 .g-link-sec .remote {
   display: grid;

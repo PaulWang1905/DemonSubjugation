@@ -384,6 +384,34 @@ export function NotFoundPage({ onPlayDemo }: { onPlayDemo: PlayDemo }) {
   );
 }
 
+/** A /play address for a game this browser does not have (removed, or added in another browser). */
+export function GameMissingPage({ onPlayDemo }: { onPlayDemo: PlayDemo }) {
+  const t = SITE_TEXT[useSiteLang()].gameMissing;
+  return (
+    <div className="library page">
+      <section className="not-found">
+        <div className="not-found-screen" aria-hidden="true">
+          <span className="nf-code">?</span>
+          <span className="nf-line">NO SUCH GAME HERE</span>
+        </div>
+        <p className="eyebrow">{t.eyebrow}</p>
+        <h1>{t.title}</h1>
+        <p className="lead">{t.text}</p>
+        <div className="cta">
+          <Link to="games" className="button big">
+            {t.games}
+          </Link>
+        </div>
+        <p className="fine">
+          <button className="link" onClick={() => onPlayDemo("bell")}>
+            {t.play}
+          </button>
+        </p>
+      </section>
+    </div>
+  );
+}
+
 export function SiteFooter({ onPlayDemo }: { onPlayDemo: PlayDemo }) {
   const t = SITE_TEXT[useSiteLang()];
   return (

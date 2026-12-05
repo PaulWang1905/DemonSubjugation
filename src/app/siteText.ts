@@ -15,10 +15,10 @@ const FULU_RUN = FULU.plays + FULU.ends;
 const FULU_ALL = FULU_RUN === FULU.total;
 
 /** The site's pages (as in router.tsx). */
-type Page = "home" | "games" | "guide" | "fulu" | "fulu-progress" | "about" | "editor" | "notfound";
+type Page = "home" | "games" | "guide" | "fulu" | "fulu-progress" | "about" | "editor" | "play" | "notfound";
 
 const en = {
-  nav: { home: "Home", games: "Games", guide: "Guide", fulu: "Fulu", "fulu-progress": "Progress", about: "About", editor: "BBK Maker", notfound: "" } as Record<Page, string>,
+  nav: { home: "Home", games: "Games", guide: "Guide", fulu: "Fulu", "fulu-progress": "Progress", about: "About", editor: "BBK Maker", play: "", notfound: "" } as Record<Page, string>,
   navPlay: "▶ Play",
   menu: "Menu",
   navLabel: "Site",
@@ -33,6 +33,7 @@ const en = {
     "fulu-progress": "Fulu progress report · BUBU",
     about: "About · BUBU",
     editor: "BBK Maker · BUBU",
+    play: "Playing · BUBU",
     notfound: "Page not found · BUBU",
   } as Record<Page, string>,
   /** Each page's description, for search engines and link previews. */
@@ -44,6 +45,7 @@ const en = {
     "fulu-progress": "Fulu's progress report: every program of the 4988 game collection, how it was checked, what is left and every known problem.",
     about: "About BUBU (BUBU's Unofficial BBK Universe), a fan project: FMJ React, an open-source web port of the BBK pocket RPG engine; Fulu, a new OS for the Longman 4988; the 4988 emulated; and BBK Maker, a game editor.",
     editor: "BBK Maker: make your own pocket RPG in the browser: maps, story scripts, sprites and spells, then export a .lib or a .gam.",
+    play: "A game played in your browser on BUBU.",
     notfound: "This page does not exist.",
   } as Record<Page, string>,
 
@@ -107,6 +109,15 @@ const en = {
     games: "Your games",
     play: "Or play The Silent Bell →",
   },
+  /** A /play address for a game this browser does not have. */
+  gameMissing: {
+    pageTitle: "Game not found · BUBU",
+    eyebrow: "Game not found",
+    title: "This game is not in this browser",
+    text: "Games you add stay in the browser you added them in. This one may have been removed, or the link comes from another browser or device: add the game on the Games page to play it here.",
+    games: "Go to your games",
+    play: "Or play The Silent Bell →",
+  },
   smallScreen: {
     title: "BBK Maker works best on a computer",
     text: "It works on a phone too: ☰ opens the project's maps, scripts and characters, and two fingers move and zoom a map. On a computer or a tablet you see the map, its tools and the steps side by side.",
@@ -141,7 +152,7 @@ const en = {
 export type SiteText = typeof en;
 
 const zh: SiteText = {
-  nav: { home: "首页", games: "游戏", guide: "指南", fulu: "符箓", "fulu-progress": "进展", about: "关于", editor: "BBK Maker", notfound: "" },
+  nav: { home: "首页", games: "游戏", guide: "指南", fulu: "符箓", "fulu-progress": "进展", about: "关于", editor: "BBK Maker", play: "", notfound: "" },
   navPlay: "▶ 开始玩",
   menu: "菜单",
   navLabel: "网站",
@@ -156,6 +167,7 @@ const zh: SiteText = {
     "fulu-progress": "符箓进展报告 · BUBU",
     about: "关于 · BUBU",
     editor: "BBK Maker · BUBU",
+    play: "游戏中 · BUBU",
     notfound: "找不到页面 · BUBU",
   },
   descriptions: {
@@ -166,6 +178,7 @@ const zh: SiteText = {
     "fulu-progress": "符箓进展报告：4988 游戏合集的每个程序、它们是怎么检查的、还剩什么，以及所有已知问题。",
     about: "关于步步 BUBU（步步的步步高游戏世界），一个爱好者项目：FMJ React 是步步高掌上 RPG 引擎的开源网页版；符箓是为朗文 4988 编写的新操作系统；还有模拟的 4988 和游戏编辑器 BBK Maker。",
     editor: "BBK Maker：在浏览器里制作你自己的掌上 RPG：地图、剧情脚本、角色和法术，然后导出 .lib 或 .gam。",
+    play: "在 BUBU 上用浏览器玩的游戏。",
     notfound: "这个页面不存在。",
   },
 
@@ -226,6 +239,14 @@ const zh: SiteText = {
     text: ["本站没有 ", " 这个页面。它可能已经移走，或者链接拼错了。"],
     home: "回到首页",
     games: "你的游戏",
+    play: "或者玩 The Silent Bell →",
+  },
+  gameMissing: {
+    pageTitle: "找不到游戏 · BUBU",
+    eyebrow: "找不到游戏",
+    title: "这个浏览器里没有这款游戏",
+    text: "你添加的游戏只保存在添加它的浏览器里。这款游戏可能已经被移除，或者链接来自另一个浏览器或设备：在游戏页面添加它，就能在这里玩。",
+    games: "前往你的游戏",
     play: "或者玩 The Silent Bell →",
   },
   smallScreen: {

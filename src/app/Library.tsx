@@ -48,6 +48,12 @@ export function Library({ games, fonts, persistent, busy, messages, failed, firm
   const input = useRef<HTMLInputElement>(null);
   const [drag, setDrag] = useState(false);
   const [seen, setSeen] = useState<string[]>([]);
+  // adding from a link: one row, its panel (the disclaimer, the collection, your own link) opened from it
+  const [linkOpen, setLinkOpen] = useState(false);
+  const openLink = () => {
+    setLinkOpen(true);
+    requestAnimationFrame(() => document.getElementById("add-link")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
   // (re-render when a game's engine is chosen; the choice itself is kept in engines.ts)
   const [, setVersion] = useState(0);
   const choose = () => input.current?.click();
@@ -59,6 +65,81 @@ export function Library({ games, fonts, persistent, busy, messages, failed, firm
   // your games: the last played (or added) first
   const yours = [...games].sort((a, b) => (b.playedAt ?? b.addedAt) - (a.playedAt ?? a.addedAt));
   let no = 0;
+  const yourShelf = () => (
+    <section className="g-shelf" id="your-games">
+      <div className="g-shelf-head">
+        <h2 className="h-kicker">{t.yours}</h2>
+        <span className="h-meta">{t.count(games.length)}</span>
+      </div>
+      {games.length === 0 && (
+        <p className="g-empty">
+          {t.yoursEmpty[0]}
+          <Link to="editor">{t.yoursEmpty[1]}</Link>
+          {t.yoursEmpty[2]}
+        </p>
+      )}
+      <ul className="g-grid">
+        {yours.map((g, i) => {
+          const options = enginesFor(g, firmware.ready), engine = engineFor(g, firmware.ready);
+          const src = LOCKED_GAMES.find((l) => l.name === g.name)?.source;
+          return (
+            <Tile
+              key={g.id}
+              no={i + 1}
+              art={g.name}
+              title={g.name}
+              meta={[g.format === "gam" ? t.kind.gam : t.kind.lib, size(g.size), g.playedAt ? t.played(added(g.playedAt, lang)) : g.addedAt ? added(g.addedAt, lang) : ""].filter(Boolean).join(" · ")}
+            >
+              {options.length > 1 ? (
+                <div className="g-engine seg small" role="radiogroup" aria-label={t.engines.label}>
+                  {options.map((o) => (
+                    <button
+                      key={o.id}
+                      role="radio"
+                      aria-checked={o.id === engine}
+                      disabled={!o.ready}
+                      title={o.ready ? t.engines[o.id].short : t.engines.original.needs}
+                      onClick={() => {
+                        chooseEngine(g, o.id);
+                        setVersion((v) => v + 1);
+                      }}
+                    >
+                      {t.engines[o.id].name}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="h-meta g-engine-one">{t.engines.react.name}</p>
+              )}
+              <p className="g-desc">{t.engines[engine].short}</p>
+              {src && (
+                <p className="g-source">
+                  {t.originalFrom}
+                  <a href={src.url} target="_blank" rel="noreferrer">
+                    {src.label}
+                  </a>
+                </p>
+              )}
+              <Play t={t} onClick={() => onPlay(g, engine)} />
+              <button className="g-remove" onClick={() => onDelete(g)}>
+                {t.remove}
+              </button>
+            </Tile>
+          );
+        })}
+        <li className="g-tile g-add">
+          <button onClick={choose} disabled={busy}>
+            <span className="g-plus" aria-hidden="true">
+              +
+            </span>
+            <strong>{t.addGame}</strong>
+            <span className="h-meta">{t.addGameHint}</span>
+          </button>
+        </li>
+      </ul>
+      {!persistent && <p className="muted small">{t.noStorage}</p>}
+    </section>
+  );
 
   return (
     <div
@@ -100,9 +181,9 @@ export function Library({ games, fonts, persistent, busy, messages, failed, firm
             <span aria-hidden="true">+</span>
           </button>
           <p className="h-meta">{t.dropHint}</p>
-          <a className="h-meta g-to-link" href="#add-link">
+          <button type="button" className="h-meta g-to-link" onClick={openLink} aria-controls="g-link-panel">
             {t.remote.orLink}
-          </a>
+          </button>
         </div>
       </header>
 
@@ -128,9 +209,10 @@ export function Library({ games, fonts, persistent, busy, messages, failed, firm
         </div>
       )}
 
-      <div className="g-link-sec">
-        <RemoteAdd busy={busy} onImport={onImport} />
-      </div>
+      {yours.length > 0 && <LastPlayed game={yours[0]} engine={engineFor(yours[0], firmware.ready)} t={t} lang={lang} onPlay={onPlay} />}
+
+      {/* your games first once there are some; before them, the built-in ones */}
+      {yours.length > 0 && yourShelf()}
 
       <section className="g-shelf" id="games">
         <div className="g-shelf-head">
@@ -158,79 +240,25 @@ export function Library({ games, fonts, persistent, busy, messages, failed, firm
         </ul>
       </section>
 
-      <section className="g-shelf">
-        <div className="g-shelf-head">
-          <h2 className="h-kicker">{t.yours}</h2>
-          <span className="h-meta">{t.count(games.length)}</span>
+      {yours.length === 0 && yourShelf()}
+
+      <section className={`g-link-row${linkOpen ? " open" : ""}`} id="add-link" aria-labelledby="g-link-h">
+        <div className="g-link-bar">
+          <h2 id="g-link-h" className="g-link-title">
+            {t.remote.label}
+          </h2>
+          <p className="g-link-text">{t.linkRow.text}</p>
+          <button type="button" className="h-btn g-link-open" aria-expanded={linkOpen} aria-controls="g-link-panel" onClick={() => setLinkOpen((o) => !o)}>
+            {linkOpen ? t.linkRow.hide : t.linkRow.open}
+          </button>
         </div>
-        {games.length === 0 && (
-          <p className="g-empty">
-            {t.yoursEmpty[0]}
-            <Link to="editor">{t.yoursEmpty[1]}</Link>
-            {t.yoursEmpty[2]}
-          </p>
+        {linkOpen && (
+          <div className="g-link-sec" id="g-link-panel">
+            <RemoteAdd busy={busy} onImport={onImport} inPanel />
+          </div>
         )}
-        <ul className="g-grid">
-          {(no = 0, yours).map((g) => {
-            const options = enginesFor(g, firmware.ready), engine = engineFor(g, firmware.ready);
-            const src = LOCKED_GAMES.find((l) => l.name === g.name)?.source;
-            return (
-              <Tile
-                key={g.id}
-                no={++no}
-                art={g.name}
-                title={g.name}
-                meta={[g.format === "gam" ? t.kind.gam : t.kind.lib, size(g.size), g.playedAt ? t.played(added(g.playedAt, lang)) : g.addedAt ? added(g.addedAt, lang) : ""].filter(Boolean).join(" · ")}
-              >
-                {options.length > 1 ? (
-                  <div className="g-engine seg small" role="radiogroup" aria-label={t.engines.label}>
-                    {options.map((o) => (
-                      <button
-                        key={o.id}
-                        role="radio"
-                        aria-checked={o.id === engine}
-                        disabled={!o.ready}
-                        title={o.ready ? t.engines[o.id].short : t.engines.original.needs}
-                        onClick={() => {
-                          chooseEngine(g, o.id);
-                          setVersion((v) => v + 1);
-                        }}
-                      >
-                        {t.engines[o.id].name}
-                      </button>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="h-meta g-engine-one">{t.engines.react.name}</p>
-                )}
-                <p className="g-desc">{t.engines[engine].short}</p>
-                {src && (
-                  <p className="g-source">
-                    {t.originalFrom}
-                    <a href={src.url} target="_blank" rel="noreferrer">
-                      {src.label}
-                    </a>
-                  </p>
-                )}
-                <Play t={t} onClick={() => onPlay(g, engine)} />
-                <button className="g-remove" onClick={() => onDelete(g)}>
-                  {t.remove}
-                </button>
-              </Tile>
-            );
-          })}
-          <li className="g-tile g-add">
-            <button onClick={choose} disabled={busy}>
-              <span className="g-plus" aria-hidden="true">
-                +
-              </span>
-              <strong>{t.addGame}</strong>
-              <span className="h-meta">{t.addGameHint}</span>
-            </button>
-          </li>
-        </ul>
-        {!persistent && <p className="muted small">{t.noStorage}</p>}
       </section>
+
 
       <section className="h-section g-engines-sec">
         <header className="h-sec-head">
@@ -276,6 +304,31 @@ function Play({ t, label, onClick }: { t: GamesText; label?: string; onClick: ()
       {label ?? t.play}
       <Arrow />
     </button>
+  );
+}
+
+/** The game played last (or added last), big, at the top of the page: one press plays it again. */
+function LastPlayed({ game: g, engine, t, lang, onPlay }: { game: StoredGame; engine: EngineId; t: GamesText; lang: SiteLang; onPlay: (g: StoredGame, engine: EngineId) => void }) {
+  // (the 4988 is kept as it was left: on it, a game played before goes on where it stopped)
+  const resumes = engine !== "react" && !!g.playedAt;
+  return (
+    <section className="g-continue" aria-labelledby="g-continue-h">
+      <div className="g-art g-continue-art" aria-hidden="true">
+        <span className="g-logo">{g.name}</span>
+      </div>
+      <div className="g-continue-body">
+        <p className="h-kicker">{t.last.kicker}</p>
+        <h2 id="g-continue-h" title={g.name}>
+          {g.name}
+        </h2>
+        <p className="h-meta">{[t.last.on(t.engines[engine].name), g.playedAt ? t.played(added(g.playedAt, lang)) : added(g.addedAt, lang)].filter(Boolean).join(" · ")}</p>
+        <p className="g-desc">{resumes ? t.last.resumeNote : t.last.saveNote}</p>
+        <button className="h-btn h-btn-dark g-play g-continue-play" onClick={() => onPlay(g, engine)}>
+          {resumes ? t.last.resume : t.play}
+          <Arrow />
+        </button>
+      </div>
+    </section>
   );
 }
 

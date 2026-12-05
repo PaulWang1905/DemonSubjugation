@@ -147,6 +147,11 @@ export async function listGames(): Promise<StoredGame[]> {
   return all.sort((a, b) => a.addedAt - b.addedAt);
 }
 
+/** One stored game, or null when this browser has none with that id. */
+export async function getGame(id: string): Promise<StoredGame | null> {
+  return (await read("games", (s) => s.get(id) as IDBRequest<StoredGame | undefined>, () => memory.games.get(id))) ?? null;
+}
+
 export const putGame = (g: StoredGame) => write("games", (s) => s.put(g), () => void memory.games.set(g.id, g));
 
 export const deleteGame = (id: string) => write("games", (s) => s.delete(id), () => void memory.games.delete(id));
@@ -164,6 +169,11 @@ export function isPersistent(): boolean {
 export async function listProjects(): Promise<StoredProject[]> {
   const all = await read("projects", (s) => s.getAll() as IDBRequest<StoredProject[]>, () => [...memory.projects.values()]);
   return all.sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+/** One editor project, or null when this browser has none with that id. */
+export async function getProject(id: string): Promise<StoredProject | null> {
+  return (await read("projects", (s) => s.get(id) as IDBRequest<StoredProject | undefined>, () => memory.projects.get(id))) ?? null;
 }
 
 export const putProject = (p: StoredProject) => write("projects", (s) => s.put(p), () => void memory.projects.set(p.id, p));

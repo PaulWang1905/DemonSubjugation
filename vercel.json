@@ -12,6 +12,22 @@
     {
       "source": "/fulu/progress",
       "destination": "/index.html"
+    },
+    {
+      "source": "/play/:game",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/play/:game/:engine(fulu|original)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/editor/:project",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/editor/:project/playtest",
+      "destination": "/index.html"
     }
   ],
   "headers": [

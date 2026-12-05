@@ -1,7 +1,7 @@
 import { isReactOnly, preferredEngine } from "../bbk/gamBuild";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { StoryNames } from "./DebugMenu";
-import { deleteGame, getFont, isPersistent, listFirmware, listGames, putFirmwareFile, putFont, putGame, type StoredGame } from "../storage/db";
+import { deleteGame, getFont, getGame, isPersistent, listFirmware, listGames, putFirmwareFile, putFont, putGame, type StoredGame } from "../storage/db";
 import { REQUIRED_REGIONS, type RegionId } from "../bbk/firmware";
 import { findLib } from "../bbk/gam";
 import { DevicePlayer } from "./DevicePlayer";
@@ -16,9 +16,9 @@ import { Player } from "./Player";
 import { Editor } from "../editor/ui/Editor";
 import { bellGame, demoGame } from "./demoGame";
 import { GitHubMark, REPO_URL } from "./links";
-import { HomePage, NotFoundPage, SiteFooter } from "./pages";
+import { GameMissingPage, HomePage, NotFoundPage, SiteFooter } from "./pages";
 import { AboutPage, GuidePage } from "./InfoPages";
-import { Link, PAGES, navigate, usePage } from "./router";
+import { cameFrom, editorPath, go, Link, linkPageTo, PAGES, navigate, parsePath, playPath, useRoute, type PlayTarget } from "./router";
 import { setSiteLang, useSiteLang } from "./siteLang";
 import { SITE_TEXT } from "./siteText";
 import { gamesText } from "./gamesText";
@@ -43,28 +43,32 @@ function useMedia(query: string): boolean {
   return on;
 }
 
+/** What a /play address opened: a game on FMJ React, a program on the emulated 4988, or a game this browser does not have. */
+type Opened = { path: string } & (
+  | { kind: "react"; game: StoredGame; playtest?: boolean }
+  | { kind: "device"; game: StoredGame | null; os: "original" | "fulu" }
+  | { kind: "missing" }
+);
+
+/** A playtest from BBK Maker (not stored: kept while the page is). */
+type Playtest = { project: string; game: StoredGame; names?: StoryNames };
+
+/** A game for FMJ React: an archive, or a device program's library (with its own saves). */
+const forReact = (g: StoredGame): StoredGame => (g.format === "gam" ? { ...g, id: `${g.id}-lib`, format: undefined, data: g.data.slice(g.libOffset) } : g);
+
 export function App() {
   const [games, setGames] = useState<StoredGame[]>([]);
   const [fonts, setFonts] = useState<{ hzk16: ArrayBuffer | null; asc16: ArrayBuffer | null }>({ hzk16: null, asc16: null });
   // Phones get a note instead of the editor, unless they ask to continue.
   const smallScreen = useMedia(SMALL_SCREEN);
   const [editorAnyway, setEditorAnyway] = useState(false);
-  const [playing, setPlaying] = useState<StoredGame | null>(null);
-  // a program on the emulated 4988 (null: the device itself; undefined: none)
-  const [device, setDevice] = useState<StoredGame | null | undefined>(undefined);
-  /** The OS the device program runs on. */
-  const [deviceOs, setDeviceOs] = useState<"original" | "fulu">("original");
   const [firmware, setFirmware] = useState<RegionId[]>([]);
   const firmwareReady = REQUIRED_REGIONS.every((r) => firmware.includes(r));
-  const page = usePage();
+  const route = useRoute();
+  const page = route.page;
   const lang = useSiteLang();
   const t = SITE_TEXT[lang];
-  // each page has its own title in the browser tab, and its own description
-  useEffect(() => {
-    document.title = SITE_TEXT[lang].titles[page];
-    document.querySelector('meta[name="description"]')?.setAttribute("content", SITE_TEXT[lang].descriptions[page]);
-  }, [page, lang]);
-  const [playtestFrom, setPlaytestFrom] = useState(false);
+  const [playtest, setPlaytest] = useState<Playtest | null>(null);
   const [busy, setBusy] = useState(false);
   const [messages, setMessages] = useState<string[]>([]);
   /** The messages that say something went wrong (shown as problems). */
@@ -172,10 +176,58 @@ export function App() {
     [refresh],
   );
 
+  // What is played follows the address (/play/…): a reload, a link or the
+  // browser's Back and Forward open it again, the stored game read from this
+  // browser. A playtest is not stored: a reload goes back to its project.
+  const playAt = route.play ? playPath(route.play) : null;
+  const [opened, setOpened] = useState<Opened | null>(null);
+  useEffect(() => {
+    const want = route.play;
+    if (!want || !playAt) return setOpened(null);
+    let alive = true;
+    const open = (o: Opened) => alive && setOpened(o);
+    const redirect = (to: string) => alive && go(to, { replace: true });
+    (async () => {
+      if (want.kind === "demo") return open({ path: playAt, kind: "react", game: want.demo === "lantern" ? demoGame() : bellGame() });
+      if (want.kind === "device") return open({ path: playAt, kind: "device", game: null, os: "original" });
+      if (want.kind === "playtest") {
+        if (playtest?.project === want.project) return open({ path: playAt, kind: "react", game: playtest.game, playtest: true });
+        return redirect(editorPath(want.project));
+      }
+      const g = await getGame(want.id).catch(() => null);
+      if (!alive) return;
+      if (!g) return open({ path: playAt, kind: "missing" });
+      // (an engine the game cannot play on: the one it plays on)
+      if (want.engine === "react" ? g.format === "gam" && g.libOffset === undefined : g.format !== "gam" || !!g.reactOnly) {
+        const fw = await listFirmware().catch(() => [] as RegionId[]);
+        const engine = engineFor(g, REQUIRED_REGIONS.every((r) => fw.includes(r)));
+        return redirect(playPath({ kind: "game", id: g.id, engine } satisfies PlayTarget));
+      }
+      // (remembered for the library's order)
+      void putGame({ ...g, playedAt: Date.now() }).then(refresh, (e) => console.warn("Could not note when the game was played", e));
+      open(want.engine === "react" ? { path: playAt, kind: "react", game: forReact(g) } : { path: playAt, kind: "device", game: g, os: want.engine });
+    })();
+    return () => {
+      alive = false;
+    };
+    // (the playtest matters only on its own address; refresh does not change)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playAt, playtest]);
+  const now = opened?.path === playAt ? opened : null;
+
+  // each page has its own title in the browser tab, and its own description; a game's is its name
+  useEffect(() => {
+    const name = now?.kind === "react" ? now.game.name : now?.kind === "device" ? (now.game?.name ?? gamesText().device.name) : null;
+    document.title = name ? `${name} · BUBU` : now?.kind === "missing" ? SITE_TEXT[lang].gameMissing.pageTitle : SITE_TEXT[lang].titles[page];
+    document.querySelector('meta[name="description"]')?.setAttribute("content", SITE_TEXT[lang].descriptions[page]);
+  }, [page, lang, now]);
+
+  // Leaving the player: back to the page it was opened from (Games, Home,
+  // the Guide, BBK Maker…); opened from a link, to the Games page (a playtest: its project).
   const onExit = useCallback(() => {
-    setPlaying(null);
-    setDevice(undefined);
-    setPlaytestFrom(false);
+    if (cameFrom() !== null) return history.back();
+    const r = parsePath(location.pathname);
+    go(r.play?.kind === "playtest" ? editorPath(r.play.project) : "/games", { replace: true });
   }, []);
   /**
    * Play a game on an engine (by default the one chosen for it, or its
@@ -183,18 +235,7 @@ export function App() {
    * engine (the library with its own saves); a device program on the
    * emulated 4988, on its firmware or on Fulu.
    */
-  const play = useCallback(
-    (g: StoredGame, engine: EngineId = engineFor(g, firmwareReady)) => {
-      // (remembered for the library's order; playtests and the demos are not stored)
-      if (games.some((s) => s.id === g.id)) void putGame({ ...g, playedAt: Date.now() }).then(refresh, (e) => console.warn("Could not note when the game was played", e));
-      if (engine === "react") setPlaying(g.format === "gam" ? { ...g, id: `${g.id}-lib`, format: undefined, data: g.data.slice(g.libOffset) } : g);
-      else {
-        setDeviceOs(engine);
-        setDevice(g);
-      }
-    },
-    [firmwareReady, games, refresh],
-  );
+  const play = useCallback((g: StoredGame, engine: EngineId = engineFor(g, firmwareReady)) => go(playPath({ kind: "game", id: g.id, engine })), [firmwareReady]);
 
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = () => setMenuOpen(false);
@@ -241,19 +282,25 @@ export function App() {
       wide.removeEventListener("change", onWide);
     };
   }, [menuOpen]);
-  const playDemo = (which?: "bell" | "lantern") => setPlaying(which === "lantern" ? demoGame() : bellGame());
+  const playDemo = (which?: "bell" | "lantern") => go(playPath({ kind: "demo", demo: which ?? "bell" }));
 
-  const [playtestNames, setPlaytestNames] = useState<StoryNames | undefined>(undefined);
   const onPlaytest = useCallback((p: { id: string; name: string; data: ArrayBuffer; names?: StoryNames }) => {
-    setPlaytestFrom(true);
-    setPlaytestNames(p.names);
-    setPlaying({ id: p.id, name: p.name, fileName: "playtest", size: p.data.byteLength, addedAt: Date.now(), data: p.data });
+    const project = p.id.replace(/^playtest-/, "");
+    setPlaytest({ project, names: p.names, game: { id: p.id, name: p.name, fileName: "playtest", size: p.data.byteLength, addedAt: Date.now(), data: p.data } });
+    go(playPath({ kind: "playtest", project }));
+  }, []);
+  // A project open in BBK Maker has its address (/editor/<id>), and the site menu's link goes back to it.
+  const onProject = useCallback((id: string | null) => {
+    linkPageTo("editor", id ? editorPath(id) : null);
+    const r = parsePath(location.pathname);
+    if (r.page === "editor" && (r.project ?? null) !== id) go(editorPath(id));
   }, []);
 
   // Uploaded fonts are optional: the player falls back to the device's fonts.
   const fontPair = useMemo(() => ({ hzk16: fonts.hzk16, asc16: fonts.asc16 }), [fonts]);
 
-  const showPlayer = !!playing || device !== undefined;
+  // (the player's page while the game is read too: the site's bar does not flash up)
+  const showPlayer = page === "play" && now?.kind !== "missing";
   return (
     <>
       {!showPlayer && (
@@ -328,12 +375,16 @@ export function App() {
         )}
         {/* The editor stays mounted so an open project survives tab switches and playtests. */}
         <div hidden={showPlayer || page !== "editor" || (smallScreen && !editorAnyway)}>
-          <Editor onPlaytest={onPlaytest} />
+          <Editor onPlaytest={onPlaytest} project={page === "editor" ? (route.project ?? null) : undefined} onProject={onProject} />
         </div>
-        {device !== undefined ? (
-          <DevicePlayer key={`${device?.id ?? "4988"}:${deviceOs}`} game={device} os={device ? deviceOs : "original"} onExit={onExit} />
-        ) : playing ? (
-          <Player key={playing.id + (playtestFrom ? playing.addedAt : "")} game={playing} fonts={fontPair} onExit={onExit} backTo={playtestFrom ? "editor" : "library"} names={playtestFrom ? playtestNames : undefined} />
+        {page === "play" ? (
+          now?.kind === "device" ? (
+            <DevicePlayer key={`${now.game?.id ?? "4988"}:${now.os}`} game={now.game} os={now.game ? now.os : "original"} onExit={onExit} />
+          ) : now?.kind === "react" ? (
+            <Player key={now.game.id + (now.playtest ? now.game.addedAt : "")} game={now.game} fonts={fontPair} onExit={onExit} backTo={now.playtest ? "editor" : "library"} names={now.playtest ? playtest?.names : undefined} />
+          ) : now?.kind === "missing" ? (
+            <GameMissingPage onPlayDemo={playDemo} />
+          ) : null
         ) : (
           <>
             {page === "home" && (
@@ -359,7 +410,7 @@ export function App() {
                 onImport={onImport}
                 firmware={{ files: firmware.length, ready: firmwareReady }}
                 onPlay={play}
-                onTurnOn={() => setDevice(null)}
+                onTurnOn={() => go(playPath({ kind: "device" }))}
                 onPlayDemo={playDemo}
                 onDelete={onDelete}
               />
@@ -374,7 +425,7 @@ export function App() {
       </main>
       {!showPlayer && page !== "editor" && <SiteFooter onPlayDemo={playDemo} />}
       {/* page views, one per page of the site */}
-      <Analytics route={page === "notfound" ? "/404" : PAGES.find((p) => p.page === page)!.path} path={location.pathname} />
+      <Analytics route={page === "notfound" ? "/404" : page === "play" ? "/play" : PAGES.find((p) => p.page === page)!.path} path={location.pathname} />
     </>
   );
 }

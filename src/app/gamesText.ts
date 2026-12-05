@@ -29,6 +29,20 @@ const en = {
   lanternDesc: "Relight the hamlet's lantern with a stone from the glade.",
   play: "Play",
   remove: "Remove",
+  /** The game played last, first on the page. */
+  last: {
+    kicker: "Continue",
+    on: (engine: string) => `On ${engine}`,
+    resume: "Resume",
+    resumeNote: "The 4988 is kept as you left it: it goes on where you stopped.",
+    saveNote: "Opens at its title: load your save from the game's menu.",
+  },
+  /** Adding from a link, folded to one row (the full panel opens from it). */
+  linkRow: {
+    text: "From a public collection, or your own link to a folder or a file.",
+    open: "Add from a link…",
+    hide: "Hide",
+  },
   removeConfirm: (name: string) => `Remove “${name}” and its save slots from this browser?`,
   originalFrom: "Original from ",
   addGame: "Add a game",
@@ -172,6 +186,18 @@ const zh: GamesText = {
   lanternDesc: "用林间空地里的石头，重新点亮小村的灯笼。",
   play: "开始玩",
   remove: "移除",
+  last: {
+    kicker: "继续玩",
+    on: (engine: string) => `在 ${engine} 上`,
+    resume: "继续",
+    resumeNote: "4988 会保持你离开时的样子：从你停下的地方接着玩。",
+    saveNote: "从标题画面开始：在游戏菜单里读取存档。",
+  },
+  linkRow: {
+    text: "从公开合集，或者你自己的文件夹或文件链接添加。",
+    open: "通过链接添加…",
+    hide: "收起",
+  },
   removeConfirm: (name: string) => `要从这个浏览器中移除「${name}」和它的存档吗？`,
   originalFrom: "原版来自 ",
   addGame: "添加游戏",

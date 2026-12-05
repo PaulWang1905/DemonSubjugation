@@ -5,7 +5,7 @@
 // what each resource looks like is up to its views (views.tsx).
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { inspectDatLib } from "../../engine";
-import { deleteProject, listProjects, putProject, type StoredProject } from "../../storage/db";
+import { deleteProject, getProject, listProjects, putProject, type StoredProject } from "../../storage/db";
 import { AsmError, assemble, scriptSource } from "../format/gut";
 import { checkProject, checkProjectSliced, describeEntry, peekProblems, problemSummary, type Problem } from "../format/validate";
 import { HelpDialog, ProblemsDialog } from "./EditorDialogs";
@@ -56,6 +56,10 @@ import {
 
 interface Props {
   onPlaytest: (p: { id: string; name: string; data: ArrayBuffer; names?: { flags: Record<string, string>; variables: Record<string, string> } }) => void;
+  /** The project the address asks for (/editor/<id>; null: the projects), while the editor is the page shown (undefined otherwise). */
+  project?: string | null;
+  /** A project was opened (its id) or closed (null): the address follows. */
+  onProject?: (id: string | null) => void;
 }
 
 interface Open {
@@ -143,7 +147,7 @@ function storyNames(notes: ProjectNotes): { flags: Record<string, string>; varia
   return { flags: names(notes.flags), variables: names(notes.variables) };
 }
 
-export function Editor({ onPlaytest }: Props) {
+export function Editor({ onPlaytest, project, onProject }: Props) {
   const [projects, setProjects] = useState<StoredProject[]>([]);
   const [cur, setCur] = useState<Open | null>(null);
   const [status, setStatus] = useState<{ text: string; kind: "saving" | "saved" | "error" } | null>(null);
@@ -237,6 +241,7 @@ export function Editor({ onPlaytest }: Props) {
     setRecents(m?.recents ?? []);
     setGroups(new Set(m?.groups ?? DEFAULT_GROUPS));
     setCur(o);
+    onProject?.(o.id);
   };
 
   const newOpen = (name: string, archive: LibArchive, sources: Record<string, string> = {}, notes = emptyNotes()): Open => ({ id: newId(), name, archive, sources, notes });
@@ -694,17 +699,46 @@ export function Editor({ onPlaytest }: Props) {
     });
   };
 
-  const backToProjects = () => {
+  /** Close the project (its changes saved) for the projects; `follow`: the address follows (not when it already changed). */
+  const backToProjects = (follow: unknown = true) => {
     if (!cur) return;
     const { next, failed } = applyDrafts(cur);
     if (failed.length && !confirm(`${failed.map((f) => `${f.where}: ${f.message}`).join("\n")}\n\nLeave anyway? These changes will be lost.`)) {
       goToProblem(failed[0]);
+      // (the address stays the project's)
+      onProject?.(cur.id);
       return;
     }
     resetDrafts();
     persist(next, true);
     setCur(null);
+    if (follow !== false) onProject?.(null);
   };
+
+  // The address names the project to show (/editor/<id>), or the projects
+  // (/editor): a reload, or the browser's Back and Forward, open or close it.
+  const curId = cur?.id ?? null;
+  const following = useRef<string | null>(null);
+  useEffect(() => {
+    if (project === undefined || loading) return;
+    if (project === curId) {
+      following.current = null;
+      return;
+    }
+    if (curId) return backToProjects(false);
+    if (!project || following.current === project) return;
+    following.current = project;
+    void getProject(project).then(
+      (p) => {
+        if (following.current !== project) return;
+        if (p) openStored(p);
+        else onProject?.(null);
+      },
+      () => onProject?.(null),
+    );
+    // (it acts when the address or the open project change)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project, curId, loading]);
 
   // --- the palette's commands ----------------------------------------------------
 
