@@ -2440,8 +2440,6 @@ html.playing-touch body {
   list-style: none;
   margin: 0;
   padding: 0;
-  max-height: min(60vh, 520px);
-  overflow: auto;
 }
 
 .remote-list li {
@@ -2452,23 +2450,6 @@ html.playing-touch body {
   border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
 }
 
-.remote-file {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-}
-
-.remote-file .name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .remote-dir {
   flex: 1;
   justify-content: flex-start;
@@ -2477,12 +2458,6 @@ html.playing-touch body {
   color: var(--ink);
   padding: 4px 0;
   text-align: left;
-}
-
-.remote-actions {
-  display: flex;
-  justify-content: flex-end;
-  padding-top: 8px;
 }
 
 /* upright on a phone, the exit button sits in the empty corner under the keypad */
@@ -5712,13 +5687,6 @@ button.g-to-link {
   background: var(--panel);
   padding: 4px 16px 12px;
 }
-.remote-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 0;
-}
 .remote-filter {
   flex: 1 1 220px;
   min-width: 0;
@@ -5730,56 +5698,285 @@ button.g-to-link {
   background: var(--bg);
   color: var(--ink);
 }
-.g-link-sec .remote-list {
-  max-height: min(65vh, 560px);
+/* the folder's games: rows in up to three columns (one on a phone); the page
+   scrolls, not a box inside it; the add bar sticks to the bottom */
+.rc-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 12px 0 2px;
 }
-.g-link-sec .remote-list li {
-  gap: 10px;
-  padding: 6px 0;
+.rc-tools .remote-filter {
+  flex: 1 1 240px;
+  min-height: var(--control-h);
 }
-.g-link-sec .remote-list li.is-added {
+.rc-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rc-count {
+  font: 500 var(--fs-xs) / 1 var(--font-mono);
   opacity: 0.7;
 }
-.remote-file input {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  accent-color: var(--accent);
+.rc-all {
+  margin-left: auto;
+  font-size: var(--fs-sm);
 }
-.remote-file-text {
-  display: grid;
-  min-width: 0;
-  flex: 1;
-  gap: 2px;
-}
-.remote-file-text .name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.remote-meta {
+.rc-legend {
+  max-width: 100ch;
+  margin: 6px 0 0;
   color: var(--muted);
-  font: 500 12px/1.3 var(--font-mono);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
 }
-.remote-add {
+.rc-group {
+  margin-top: 18px;
+}
+.rc-group-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin: 0 0 10px;
+  font: 600 12px/1.3 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.rc-group-h span {
+  color: var(--muted);
+  font: 400 var(--fs-sm) / 1.3 var(--font-sans);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.rc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(max(280px, calc((100% - 16px) / 3)), 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rc-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 60px;
+  padding-right: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+.rc-item.is-picked {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+  background: var(--panel);
+}
+.rc-item.is-added {
+  border-left: 3px solid var(--accent);
+  background: var(--panel);
+}
+.rc-item.is-failed {
+  border-color: color-mix(in srgb, var(--danger) 50%, var(--line));
+}
+.rc-item:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .rc-item:not(.is-added, .is-picked):hover {
+    border-color: var(--line-strong);
+  }
+}
+.rc-pick {
+  flex: 1;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  position: relative;
+  padding: 8px 0 8px 12px;
+  cursor: pointer;
+}
+div.rc-pick {
+  cursor: default;
+}
+/* the checkbox: a light frame, filled green when chosen (the input itself
+   is kept for the keyboard and screen readers; the row shows its focus) */
+.rc-check {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.rc-box {
+  position: relative;
   flex: none;
-  min-height: 36px;
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--line-strong);
+  background: transparent;
+}
+.rc-check:checked + .rc-box {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.rc-check:checked + .rc-box::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 1px;
+  width: 5px;
+  height: 10px;
+  border: solid var(--accent-ink);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.rc-check:disabled + .rc-box {
+  opacity: 0.45;
+}
+@media (hover: hover) {
+  .rc-pick:hover .rc-check:not(:checked, :disabled) + .rc-box {
+    border-color: var(--ink);
+  }
+}
+.rc-done {
+  flex: none;
+  width: 18px;
+  color: var(--accent);
+  font-weight: 700;
+  text-align: center;
+}
+.rc-text {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.rc-name {
+  font-size: var(--fs-base);
+  font-weight: 560;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.rc-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  color: var(--muted);
+  font: 500 var(--fs-xs) / 1.4 var(--font-mono);
+}
+.rc-fulu::before {
+  content: "";
+  display: inline-block;
+  box-sizing: border-box;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-round);
+  background: currentColor;
+  vertical-align: 0;
+}
+.rc-fulu.is-plays {
+  color: var(--accent);
+}
+.rc-fulu.is-ends {
+  color: var(--warn);
+}
+.rc-fulu.is-stops {
+  color: var(--danger);
+}
+.rc-fulu.is-unknown::before {
+  background: transparent;
+}
+.rc-added {
+  color: var(--accent);
+  font-weight: 700;
+}
+.rc-why {
+  color: var(--danger);
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+}
+.rc-act {
+  flex: none;
+  display: flex;
+  align-items: center;
+}
+.rc-add,
+.rc-play {
   min-width: 64px;
   justify-content: center;
 }
-.remote-added {
-  flex: none;
+.rc-add {
   color: var(--accent);
-  font-weight: 650;
+  font-weight: 600;
 }
-.g-link-sec .remote-actions {
+.is-failed .rc-add {
+  color: var(--danger);
+}
+.rc-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+.rc-none {
+  margin: 16px 0 4px;
+}
+.rc-bar {
   position: sticky;
   bottom: 0;
   z-index: 2;
-  margin: 0 -16px -12px;
-  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  margin: 16px -16px -12px;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--ink);
   background: var(--panel);
+}
+.rc-bar-count {
+  font-weight: 650;
+}
+.rc-bar-go {
+  margin-left: auto;
+  min-height: var(--control-h-lg);
+  padding: 0 22px;
+  justify-content: center;
+  font-weight: 600;
+}
+.rc-bar-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--control-h-lg);
+  margin: 0;
+  font-weight: 600;
+}
+.rc-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (pointer: coarse) {
+  .rc-box {
+    width: 20px;
+    height: 20px;
+  }
+  .rc-check:checked + .rc-box::after {
+    left: 6px;
+    top: 2px;
+  }
 }
 @media (max-width: 760px) {
   .g-link-sec {
@@ -5821,28 +6018,16 @@ button.g-to-link {
   .g-link-sec .remote-folder {
     padding: 4px 12px 12px;
   }
-  .remote-tools > button {
-    flex: 1 1 auto;
-    min-height: var(--control-h);
+  .rc-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .g-link-sec .remote-list {
-    max-height: none;
-    overflow: visible;
+  .rc-all {
+    margin-left: 0;
   }
-  .remote-file-text .name {
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-  .remote-add {
-    min-height: var(--control-h);
-    min-width: 72px;
-  }
-  .g-link-sec .remote-actions {
-    margin: 0 -12px -12px;
-  }
-  .g-link-sec .remote-actions .remote-go {
-    width: 100%;
-    min-height: var(--control-h-lg);
+  .rc-bar {
+    margin: 16px -12px -12px;
+    padding-right: 12px;
+    padding-left: 12px;
   }
 }
 

@@ -254,7 +254,7 @@ export function Library({ games, fonts, persistent, busy, messages, failed, firm
         </div>
         {linkOpen && (
           <div className="g-link-sec" id="g-link-panel">
-            <RemoteAdd busy={busy} onImport={onImport} inPanel />
+            <RemoteAdd busy={busy} onImport={onImport} inPanel games={games} failed={failed} onPlay={(g) => onPlay(g, engineFor(g, firmware.ready))} />
           </div>
         )}
       </section>
