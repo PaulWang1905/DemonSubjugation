@@ -101,9 +101,11 @@ export function Player({ game, fonts, onExit, backTo = "library", names }: Props
   // The options sheet of the phone layout; the game is paused while it is open.
   const [optionsOpen, setOptionsOpen] = useState(false);
   useSheetFocus(optionsOpen, () => setOptionsOpen(false));
-  // True while the game is paused (debug menu or options sheet).
+  /** Paused by the player (the pause button or the Pause key): the game holds until resumed. */
+  const [held, setHeld] = useState(false);
+  // True while the game is paused (debug menu, options sheet or the pause button).
   const debugRef = useRef(false);
-  debugRef.current = debugOpen || optionsOpen;
+  debugRef.current = debugOpen || optionsOpen || held;
   // Phones and tablets with the keypad get a full-screen play layout.
   const touchDevice = useMedia(TOUCH_QUERY);
   const sideways = useMedia(SIDE_PAD_QUERY);
@@ -120,6 +122,7 @@ export function Player({ game, fonts, onExit, backTo = "library", names }: Props
     onEscapePaused: () => {
       setDebugOpen(false);
       setOptionsOpen(false);
+      setHeld(false);
     },
     onError: (e) => setError(String((e as Error).stack ?? e)),
   });
@@ -132,6 +135,21 @@ export function Player({ game, fonts, onExit, backTo = "library", names }: Props
     setOptionsOpen(true);
   }, [releaseKeys]);
   const hold = useLongPress(openDebug);
+  /** Pause or resume; keys held at the moment are let go, so nothing stays pressed while paused. */
+  const togglePause = useCallback(() => {
+    releaseKeys();
+    setHeld((h) => !h);
+  }, [releaseKeys]);
+  // the Pause key pauses and resumes
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== "Pause" || e.repeat) return;
+      e.preventDefault();
+      togglePause();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [togglePause]);
   const speedRef = useRef(speed);
   const paletteRef = useRef(paletteId);
   speedRef.current = speed;
@@ -482,6 +500,11 @@ export function Player({ game, fonts, onExit, backTo = "library", names }: Props
             ←
           </button>
           <span className="title">{game.name}</span>
+          {running && (
+            <button className="tb-btn" onClick={togglePause} aria-pressed={held} aria-label={held ? pt.resume : pt.pause} title={held ? pt.resume : pt.pause}>
+              {held ? "▶" : "❚❚"}
+            </button>
+          )}
           {canFullscreen && (
             <button className="tb-btn" onClick={toggleFullscreen} aria-label={pt.fullscreen} title={pt.fullscreen}>
               ⛶
@@ -512,6 +535,11 @@ export function Player({ game, fonts, onExit, backTo = "library", names }: Props
           )}
           {speedField}
           <span className="tb-opt">{lookOptions}</span>
+          {running && (
+            <button className="ghost" onClick={togglePause} aria-pressed={held} title={(held ? pt.resume : pt.pause) + " (Pause)"}>
+              {held ? "▶ " + pt.resume : "❚❚ " + pt.pause}
+            </button>
+          )}
           <button className="ghost" onClick={toggleFullscreen} title={pt.fullscreen} aria-label={pt.fullscreen}>
             ⛶
           </button>
@@ -532,6 +560,12 @@ export function Player({ game, fonts, onExit, backTo = "library", names }: Props
               {...hold.bind}
             />
             {hold.ring}
+            {held && running && (
+              <button className="pause-veil" onClick={togglePause} aria-label={pt.resume}>
+                <span>{pt.pausedShort}</span>
+                <small>{pt.tapToResume}</small>
+              </button>
+            )}
             {!running && !error && (
               <LoadingScreen
                 compact

@@ -48,12 +48,8 @@ export function Library({ games, fonts, persistent, busy, messages, failed, firm
   const input = useRef<HTMLInputElement>(null);
   const [drag, setDrag] = useState(false);
   const [seen, setSeen] = useState<string[]>([]);
-  // adding from a link: one row, its panel (the disclaimer, the collection, your own link) opened from it
-  const [linkOpen, setLinkOpen] = useState(false);
-  const openLink = () => {
-    setLinkOpen(true);
-    requestAnimationFrame(() => document.getElementById("add-link")?.scrollIntoView({ behavior: "smooth", block: "start" }));
-  };
+  // adding from a link: always shown, after the games (the disclaimer, the collection, your own link)
+  const openLink = () => document.getElementById("add-link")?.scrollIntoView({ behavior: "smooth", block: "start" });
   // (re-render when a game's engine is chosen; the choice itself is kept in engines.ts)
   const [, setVersion] = useState(0);
   const choose = () => input.current?.click();
@@ -242,21 +238,16 @@ export function Library({ games, fonts, persistent, busy, messages, failed, firm
 
       {yours.length === 0 && yourShelf()}
 
-      <section className={`g-link-row${linkOpen ? " open" : ""}`} id="add-link" aria-labelledby="g-link-h">
+      <section className="g-link-row open" id="add-link" aria-labelledby="g-link-h">
         <div className="g-link-bar">
           <h2 id="g-link-h" className="g-link-title">
             {t.remote.label}
           </h2>
           <p className="g-link-text">{t.linkRow.text}</p>
-          <button type="button" className="h-btn g-link-open" aria-expanded={linkOpen} aria-controls="g-link-panel" onClick={() => setLinkOpen((o) => !o)}>
-            {linkOpen ? t.linkRow.hide : t.linkRow.open}
-          </button>
         </div>
-        {linkOpen && (
-          <div className="g-link-sec" id="g-link-panel">
-            <RemoteAdd busy={busy} onImport={onImport} inPanel games={games} failed={failed} onPlay={(g) => onPlay(g, engineFor(g, firmware.ready))} />
-          </div>
-        )}
+        <div className="g-link-sec" id="g-link-panel">
+          <RemoteAdd busy={busy} onImport={onImport} inPanel games={games} failed={failed} onPlay={(g) => onPlay(g, engineFor(g, firmware.ready))} />
+        </div>
       </section>
 
 

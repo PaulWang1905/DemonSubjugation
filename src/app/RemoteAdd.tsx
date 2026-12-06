@@ -328,6 +328,8 @@ export function RemoteAdd({ busy, onImport, inPanel, games, onPlay, failed }: Pr
           )}
           {known && <p className="rc-legend">{t.legend}</p>}
           {folder.entries.length === 0 && <p className="muted">{t.empty}</p>}
+          {/* (a long folder scrolls in its own box, so the page stays short and the filters stay in view) */}
+          <div className={items.length > 12 ? "rc-scroll" : undefined} tabIndex={items.length > 12 ? 0 : undefined} aria-label={items.length > 12 ? folder.title : undefined}>
           {dirs.length > 0 && (
             <ul className="remote-list">
               {dirs.map((e) => (
@@ -370,6 +372,7 @@ export function RemoteAdd({ busy, onImport, inPanel, games, onPlay, failed }: Pr
                 </section>
               ),
           )}
+          </div>
           {(picked.size > 0 || adding) && (
             <div className="rc-bar">
               {adding ? (
