@@ -877,20 +877,32 @@ footer {
 
 /* "Skip to content": the first stop for the keyboard, seen only when it has
    focus; it moves focus past the bar to the page (main#main). */
+/* (hidden by clipping, not by moving it up: moved up, a phone's notch inset
+   left part of it in view under the status bar) */
 .skip-link {
   position: fixed;
-  top: calc(8px + env(safe-area-inset-top));
-  left: 8px;
+  top: calc(8px + env(safe-area-inset-top, 0px));
+  left: calc(8px + env(safe-area-inset-left, 0px));
   z-index: 100;
   padding: 10px 16px;
   background: var(--ink);
   color: var(--bg);
   font: 600 var(--fs-md) / 1.2 var(--font-sans);
   text-decoration: none;
-  transform: translateY(calc(-100% - 16px));
+  white-space: nowrap;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
 }
-.skip-link:focus {
-  transform: none;
+/* (shown for the keyboard only: a tap or a script's focus does not bring it up) */
+.skip-link:focus-visible {
+  clip-path: none;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  opacity: 1;
 }
 #main {
   scroll-margin-top: 80px;
