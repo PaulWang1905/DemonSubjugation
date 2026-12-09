@@ -198,11 +198,13 @@ export function HomePage({ onPlayDemo, onOpenGames, busy }: { onPlayDemo: PlayDe
               <div className="h-monitor-bar" aria-hidden="true">
                 <span className="h-rec">{t.monitor.live}</span>
                 <span>{t.monitor.title}</span>
-                <span>{t.monitor.res}</span>
+                <span className="h-monitor-go">{t.monitor.play}</span>
               </div>
               <div className="h-monitor-screen">
                 <AttractScreen onError={hidePreview} />
               </div>
+              {/* the game playing itself: a click plays it */}
+              <button type="button" className="h-monitor-play" onClick={() => onPlayDemo("lantern")} aria-label={t.monitor.playLabel} title={t.monitor.playLabel} />
             </figure>
           )}
           <span className="h-scroll-hint" aria-hidden="true">

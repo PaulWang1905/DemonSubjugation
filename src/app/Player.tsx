@@ -13,7 +13,8 @@ import { applyPalette, PALETTES } from "./palettes";
 import { HiresText, outputScale, type ScreenEffect, type TextStyle } from "./hiresText";
 import { effectOf, MAP_VIEWS, mapViewOf, type MapView, pref, ScreenOptions, setPref, SIDE_PAD_QUERY, SpeedField, toggleFullscreen, TOUCH_QUERY, useFullscreen, useMedia, useScreenFit, useSheetFocus, useZoom } from "./playerShell";
 import { PLAYER_TEXT } from "./playerText";
-import { SITE_TEXT } from "./siteText";
+import { pageName, SITE_TEXT } from "./siteText";
+import { exitPage } from "./router";
 import { useSiteLang } from "./siteLang";
 import { LoadingScreen } from "./Loading";
 import { afterPaint } from "./slices";
@@ -47,6 +48,8 @@ export function Player({ game, fonts, onExit, backTo = "library", names }: Props
   // the player's own text follows the site language
   const lang = useSiteLang();
   const pt = PLAYER_TEXT[lang];
+  // (the back button names the page it goes back to)
+  const backName = useMemo(() => pageName(exitPage(), lang), [lang]);
   const nm = (o: { label: string; zh: string }) => (lang === "zh" ? o.zh : o.label);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -496,7 +499,7 @@ export function Player({ game, fonts, onExit, backTo = "library", names }: Props
       )}
       {touch ? (
         <div className="tbar">
-          <button className="tb-btn" onClick={onExit} aria-label={backTo === "editor" ? pt.backToEditor : pt.backToLibrary} title={backTo === "editor" ? pt.backToEditor : pt.backToLibrary}>
+          <button className="tb-btn" onClick={onExit} aria-label={pt.backTitle(backName)} title={pt.backTitle(backName)}>
             ←
           </button>
           <span className="title">{game.name}</span>
@@ -521,8 +524,8 @@ export function Player({ game, fonts, onExit, backTo = "library", names }: Props
         </div>
       ) : (
         <div className="toolbar">
-          <button className="ghost" onClick={onExit} title={backTo === "editor" ? pt.backToEditor : pt.backToLibrary}>
-            {backTo === "editor" ? pt.editor : pt.library}
+          <button className="ghost" onClick={onExit} title={pt.backTitle(backName)}>
+            {pt.back(backName)}
           </button>
           <span className="title" title={game.fileName}>
             {game.name}
@@ -584,7 +587,7 @@ export function Player({ game, fonts, onExit, backTo = "library", names }: Props
                 <div className="row">
                   <button onClick={() => setGeneration((g) => g + 1)}>{pt.restart}</button>
                   <button className="ghost" onClick={onExit}>
-                    {backTo === "editor" ? pt.backToEditor : pt.backToLibrary}
+                    {pt.backTitle(backName)}
                   </button>
                 </div>
               </div>

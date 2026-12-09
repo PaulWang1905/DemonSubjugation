@@ -3,7 +3,10 @@
 // this browser does not have is found missing (the page then says so); and
 // the device kept for each game (what a reload resumes) is one per game and OS.
 import { describe, expect, it } from "vitest";
-import { editorPath, parsePath, playPath, type PlayTarget } from "../src/app/router";
+import { editorPath, exitTo, parsePath, playPath, type PlayTarget } from "../src/app/router";
+import { pageName } from "../src/app/siteText";
+import { PLAYER_TEXT } from "../src/app/playerText";
+import { byRecent, lastPlayed } from "../src/app/yourGames";
 import { getGame, getProject, putGame } from "../src/storage/db";
 import { restoreDevice, saveDevice } from "../src/app/deviceStore";
 import type { Machine } from "../src/bbk/machine";
@@ -47,6 +50,45 @@ describe("play addresses", () => {
     expect(parsePath("/fulu/progress").page).toBe("fulu-progress");
     expect(parsePath("/", "#editor").page).toBe("editor");
     for (const bad of ["/play", "/play/x/y", "/play/x/fulu/z", "/play/%E0%A4%A", "/editor/x/y", "/nowhere", "/games/x"]) expect(parsePath(bad).page, bad).toBe("notfound");
+  });
+});
+
+describe("leaving the player", () => {
+  it("goes back to the page it was opened from, else to the Games page (a playtest: BBK Maker)", () => {
+    expect(exitTo("/", "/play/bell")).toBe("home");
+    expect(exitTo("/games", "/play/abc/fulu")).toBe("games");
+    expect(exitTo("/fulu/progress", "/play/abc/fulu")).toBe("fulu-progress");
+    expect(exitTo("/editor/pmxb16", "/editor/pmxb16/playtest")).toBe("editor");
+    expect(exitTo(null, "/play/bell")).toBe("games");
+    expect(exitTo(null, "/editor/pmxb16/playtest")).toBe("editor");
+  });
+
+  it("names that page on its back button, in both languages", () => {
+    const en = PLAYER_TEXT.en, zh = PLAYER_TEXT.zh;
+    expect(en.back(pageName("home", "en"))).toBe("← Home");
+    expect(en.back(pageName("games", "en"))).toBe("← Games");
+    expect(en.backTitle(pageName("editor", "en"))).toBe("Back to BBK Maker");
+    expect(en.back(pageName("fulu-progress", "en"))).toBe("← Fulu");
+    expect(zh.back(pageName("games", "zh"))).toBe("← 游戏");
+    expect(zh.backTitle(pageName("home", "zh"))).toBe("返回首页");
+    expect(zh.backTitle(pageName("editor", "zh"))).toBe("返回 BBK Maker");
+    // (a page not in the menu: just "Back")
+    expect(en.back(pageName("play", "en"))).toBe("← Back");
+    expect(zh.backTitle(pageName("notfound", "zh"))).toBe("返回");
+  });
+});
+
+describe("your games on the Games page", () => {
+  const added = { id: "a", addedAt: 30 }, playedOld = { id: "b", addedAt: 1, playedAt: 10 }, playedNew = { id: "c", addedAt: 2, playedAt: 20 };
+
+  it("come last played (or added) first", () => {
+    expect(byRecent([playedOld, added, playedNew]).map((g) => g.id)).toEqual(["a", "c", "b"]);
+  });
+
+  it("offer to continue the game played last, and none before one has been played", () => {
+    expect(lastPlayed([playedOld, added, playedNew])?.id).toBe("c");
+    expect(lastPlayed([added])).toBeUndefined();
+    expect(lastPlayed([])).toBeUndefined();
   });
 });
 

@@ -10,6 +10,7 @@ import { useSiteLang, type SiteLang } from "./siteLang";
 import { Arrow, Tile } from "./Tile";
 import { Link } from "./router";
 import { LoadingMark } from "./Loading";
+import { byRecent, lastPlayed } from "./yourGames";
 
 interface Props {
   games: StoredGame[];
@@ -59,7 +60,9 @@ export function Library({ games, fonts, persistent, busy, messages, failed, firm
   const locked = LOCKED_GAMES.filter((l) => !games.some((g) => g.id === l.id));
   const news = messages.filter((m) => !seen.includes(m));
   // your games: the last played (or added) first
-  const yours = [...games].sort((a, b) => (b.playedAt ?? b.addedAt) - (a.playedAt ?? a.addedAt));
+  const yours = byRecent(games);
+  // the game to continue: shown once a game has been played (a game only added is in the shelf below)
+  const cont = lastPlayed(games);
   let no = 0;
   const yourShelf = () => (
     <section className="g-shelf" id="your-games">
@@ -176,7 +179,7 @@ export function Library({ games, fonts, persistent, busy, messages, failed, firm
             {t.addGame}
             <span aria-hidden="true">+</span>
           </button>
-          <p className="h-meta">{t.dropHint}</p>
+          <p className="h-meta g-drop-hint">{t.dropHint}</p>
           <button type="button" className="h-meta g-to-link" onClick={openLink} aria-controls="g-link-panel">
             {t.remote.orLink}
           </button>
@@ -205,7 +208,7 @@ export function Library({ games, fonts, persistent, busy, messages, failed, firm
         </div>
       )}
 
-      {yours.length > 0 && <LastPlayed game={yours[0]} engine={engineFor(yours[0], firmware.ready)} t={t} lang={lang} onPlay={onPlay} />}
+      {cont && <LastPlayed game={cont} engine={engineFor(cont, firmware.ready)} t={t} lang={lang} onPlay={onPlay} />}
 
       {/* your games first once there are some; before them, the built-in ones */}
       {yours.length > 0 && yourShelf()}
@@ -243,7 +246,7 @@ export function Library({ games, fonts, persistent, busy, messages, failed, firm
           <h2 id="g-link-h" className="g-link-title">
             {t.remote.label}
           </h2>
-          <p className="g-link-text">{t.linkRow.text}</p>
+          <p className="g-link-text">{t.remote.lead}</p>
         </div>
         <div className="g-link-sec" id="g-link-panel">
           <RemoteAdd busy={busy} onImport={onImport} inPanel games={games} failed={failed} onPlay={(g) => onPlay(g, engineFor(g, firmware.ready))} />

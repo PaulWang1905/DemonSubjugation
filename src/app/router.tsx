@@ -140,6 +140,18 @@ export function cameFrom(): string | null {
   return typeof s?.from === "string" ? s.from : null;
 }
 
+/**
+ * The page leaving the player goes back to (as App's onExit does): the page
+ * it was opened from; opened from a link, the Games page (a playtest: BBK Maker).
+ */
+export function exitTo(from: string | null, here: string): Page {
+  if (from !== null) return parsePath(from).page;
+  return parsePath(here).play?.kind === "playtest" ? "editor" : "games";
+}
+
+/** The page leaving the player now goes back to. */
+export const exitPage = (): Page => exitTo(cameFrom(), location.pathname);
+
 /** The route the address shows, kept up to date. */
 export function useRoute(): Route {
   const at = useSyncExternalStore((f) => {

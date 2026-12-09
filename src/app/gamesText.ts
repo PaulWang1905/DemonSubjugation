@@ -20,7 +20,7 @@ const en = {
   library: "Library",
   builtIn: "Built in",
   yours: "Your games",
-  yoursEmpty: ["Games you add appear here, the last played first. Have none yet? ", "Make one in the editor", "."],
+  yoursEmpty: ["Games you add appear here, the last played first. Have none yet? ", "Make one in BBK Maker", "."],
   played: (when: string) => `Played ${when}`,
   count: (n: number) => `${n} game${n === 1 ? "" : "s"}`,
   bellMeta: "Built-in demo · about 20 minutes",
@@ -39,7 +39,6 @@ const en = {
   },
   /** Adding from a link, folded to one row (the full panel opens from it). */
   linkRow: {
-    text: "From a public collection, or your own link to a folder or a file.",
     open: "Add from a link…",
     hide: "Hide",
   },
@@ -60,24 +59,24 @@ const en = {
 
   engines: {
     label: "Engine",
-    title: "Three engines",
-    sub: "A game made for BBK's RPG kit can play on any of them; choose one on its tile.",
+    title: "Engines and fonts",
+    sub: "Where your games play: a .lib on FMJ React; a .gam on Fulu or the Original OS, and one made with BBK's RPG kit on FMJ React too. Choose on the game's tile.",
     builtIn: "Built in",
     react: {
       name: "FMJ React",
       what: "This site's own engine, a port of 伏魔记's: .lib games, and the game inside a .gam, remastered with HD text, wider maps, more text per page and the debug menu.",
-      short: "This site's engine: remastered",
+      short: "Our RPG engine: sharp text, wider maps",
     },
     fulu: {
       name: "Fulu",
       what: `Our stand-in for the 4988's operating system: .gam programs run as written, without BBK's firmware. ${FULU_ALL ? "All" : `${FULU_RUN} of the`} ${FULU.total} programs of the 4988 game collection run on it; ${FULU.full} games (the 伏魔记 series, 英雄坛说, 三国霸业) are checked against the original call by call. Chinese is typed with your own input method.`,
-      short: "The 4988, on our stand-in OS",
+      short: "Runs as on the 4988, no firmware needed",
       state: `Built in · ${FULU_ALL ? `all ${FULU.total}` : `${FULU_RUN} of ${FULU.total}`} programs run`,
     },
     original: {
       name: "Original OS",
       what: "BBK's own firmware, emulated: the 4988 exactly as it was. It is not ours to share: add its files (0E00.DAT and 4988.font at least) by dropping them on this page.",
-      short: "The 4988, on BBK's firmware",
+      short: "The 4988 itself, on BBK's own firmware",
       ready: (n: number) => `Ready · ${n} of ${ALL_REGIONS.length} files`,
       missing: "Needs its files",
       needs: "Add the 4988's firmware files first (below)",
@@ -168,7 +167,7 @@ const en = {
 
   imported: {
     font: (font: string) => `Added font ${font}.`,
-    game: (name: string, maps: number, scripts: number) => `Added ${name}: ${maps} maps, ${scripts} scripts.`,
+    game: (name: string, maps: number, scripts: number) => `Added ${name}: ${maps} map${maps === 1 ? "" : "s"}, ${scripts} script${scripts === 1 ? "" : "s"}.`,
     program: (name: string) => `Added ${name}, a program for the 4988.`,
     firmware: (file: string) => `Added firmware file ${file}.`,
     noStart: "it has no starting script (GUT 1-1), so it is not a BBK RPG archive or it is damaged",
@@ -192,7 +191,7 @@ const zh: GamesText = {
   library: "游戏库",
   builtIn: "内置",
   yours: "你的游戏",
-  yoursEmpty: ["你添加的游戏会显示在这里，最近玩过的排在前面。还没有游戏？", "在编辑器里做一个", "。"],
+  yoursEmpty: ["你添加的游戏会显示在这里，最近玩过的排在前面。还没有游戏？", "用 BBK Maker 做一个", "。"],
   played: (when: string) => `${when} 玩过`,
   count: (n: number) => `${n} 款游戏`,
   bellMeta: "内置演示 · 约 20 分钟",
@@ -209,7 +208,6 @@ const zh: GamesText = {
     saveNote: "从标题画面开始：在游戏菜单里读取存档。",
   },
   linkRow: {
-    text: "从公开合集，或者你自己的文件夹或文件链接添加。",
     open: "通过链接添加…",
     hide: "收起",
   },
@@ -230,24 +228,24 @@ const zh: GamesText = {
 
   engines: {
     label: "引擎",
-    title: "三种引擎",
-    sub: "用步步高 RPG 开发包做的游戏，三种引擎都能玩；在游戏卡片上选择。",
+    title: "引擎和字体",
+    sub: "游戏在哪里运行：.lib 在 FMJ React 上；.gam 在符箓或原版系统上，用步步高 RPG 开发包做的 .gam 也能在 FMJ React 上玩。在游戏卡片上选择。",
     builtIn: "内置",
     react: {
       name: "FMJ React",
       what: "本站自己的引擎，移植自伏魔记的引擎：可以玩 .lib 游戏，以及 .gam 里自带的游戏，并加入高清文字、更宽的地图、每页更多文字和调试菜单。",
-      short: "本站引擎：重制版",
+      short: "本站的 RPG 引擎：清晰文字，更宽地图",
     },
     fulu: {
       name: "符箓",
       what: `本站代替 4988 操作系统的程序：.gam 程序按原样运行，不需要步步高的固件。4988 游戏合集的 ${FULU.total} 个程序${FULU_ALL ? "全部" : `中有 ${FULU_RUN} 个`}能在上面运行；${FULU.full} 款游戏（伏魔记系列、英雄坛说、三国霸业）已与原版逐个调用对比。中文用你自己的输入法输入。`,
-      short: "4988，运行在本站的代替系统上",
+      short: "像在 4988 上一样运行，不需要固件",
       state: `内置 · ${FULU_ALL ? `${FULU.total} 个程序全部能运行` : `${FULU.total} 个程序中 ${FULU_RUN} 个能运行`}`,
     },
     original: {
       name: "原版系统",
       what: "步步高自己的固件，模拟运行：和当年的 4988 一模一样。固件不能由本站提供：请把它的文件（至少 0E00.DAT 和 4988.font）拖到这个页面来添加。",
-      short: "4988，运行在步步高的固件上",
+      short: "4988 本身，运行步步高自己的固件",
       ready: (n: number) => `可用 · 已添加 ${n}/${ALL_REGIONS.length} 个文件`,
       missing: "需要固件文件",
       needs: "请先添加 4988 的固件文件（见下方）",

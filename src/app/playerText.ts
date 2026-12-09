@@ -5,10 +5,9 @@ import { mapTiles } from "./playerOptions";
 import { currentSiteLang, type SiteLang } from "./siteLang";
 
 const en = {
-  library: "← Library",
-  backToLibrary: "Back to library",
-  editor: "← Editor",
-  backToEditor: "Back to the editor",
+  /** Leaving the player: to the page it was opened from, by its name ("" for none). */
+  back: (to: string) => (to ? `← ${to}` : "← Back"),
+  backTitle: (to: string) => (to ? `Back to ${to}` : "Back"),
   testTools: "Test tools",
   testToolsTitle: "Test tools: random battles off, walk through walls, story flags and variables (the game pauses; also: press and hold the screen)",
   testToolsNote: "For trying your game: switch random battles off, walk through walls, turn story flags on and off. To start on another map, use ▶ Playtest from here in that map's World view.",
@@ -150,10 +149,8 @@ const en = {
 export type PlayerText = typeof en;
 
 const zh: PlayerText = {
-  library: "← 游戏库",
-  backToLibrary: "返回游戏库",
-  editor: "← 编辑器",
-  backToEditor: "返回编辑器",
+  back: (to: string) => (to ? `← ${to}` : "← 返回"),
+  backTitle: (to: string) => (to ? `返回${/^[A-Za-z]/.test(to) ? " " : ""}${to}` : "返回"),
   testTools: "测试工具",
   testToolsTitle: "测试工具：关闭随机战斗、穿墙、剧情开关和变量（游戏会暂停；也可以长按屏幕）",
   testToolsNote: "用来试玩：关闭随机战斗、穿墙、打开或关闭剧情开关。要从另一张地图开始，在该地图的世界视图里用 ▶ 从这里试玩。",

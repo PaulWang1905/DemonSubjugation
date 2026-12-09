@@ -28,6 +28,8 @@ import { PALETTES, type Palette } from "./palettes";
 import { PLAYER_TEXT } from "./playerText";
 import { effectOf, MAP_VIEWS, mapViewOf, type MapView, pref, ScreenOptions, setPref, SIDE_PAD_QUERY, SpeedField, toggleFullscreen, TOUCH_QUERY, useFullscreen, useMedia, useScreenFit, useSheetFocus, useZoom } from "./playerShell";
 import { useSiteLang } from "./siteLang";
+import { pageName } from "./siteText";
+import { exitPage } from "./router";
 import { LoadingScreen, type LoadingStepView } from "./Loading";
 import { inSlices, nextFrame } from "./slices";
 import { useNotice } from "./useNotice";
@@ -98,6 +100,8 @@ type Status = { kind: "loading" | "starting" | "running" } | { kind: "error"; me
 export function DevicePlayer({ game, os: wanted, onExit }: Props) {
   const lang = useSiteLang();
   const pt = PLAYER_TEXT[lang];
+  // (the back button names the page it goes back to)
+  const backName = useMemo(() => pageName(exitPage(), lang), [lang]);
   const dt = pt.device;
   const nm = (o: { label: string; zh: string }) => (lang === "zh" ? o.zh : o.label);
   // Each OS keeps its own device (one saved on the firmware does not resume on Fulu)
@@ -756,7 +760,7 @@ export function DevicePlayer({ game, os: wanted, onExit }: Props) {
       )}
       {touch ? (
         <div className="tbar">
-          <button className="tb-btn" onClick={onExit} aria-label={pt.backToLibrary} title={pt.backToLibrary}>
+          <button className="tb-btn" onClick={onExit} aria-label={pt.backTitle(backName)} title={pt.backTitle(backName)}>
             ←
           </button>
           <span className="title">{title}</span>
@@ -776,8 +780,8 @@ export function DevicePlayer({ game, os: wanted, onExit }: Props) {
         </div>
       ) : (
         <div className="toolbar">
-          <button className="ghost" onClick={onExit} title={pt.backToLibrary}>
-            {pt.library}
+          <button className="ghost" onClick={onExit} title={pt.backTitle(backName)}>
+            {pt.back(backName)}
           </button>
           <span className="title" title={game?.fileName}>
             {title}
@@ -838,7 +842,7 @@ export function DevicePlayer({ game, os: wanted, onExit }: Props) {
                     </button>
                   )}
                   <button className="ghost" onClick={onExit}>
-                    {pt.backToLibrary}
+                    {pt.backTitle(backName)}
                   </button>
                 </div>
               </div>

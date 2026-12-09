@@ -338,7 +338,7 @@ export function App() {
             <button className="ghost nav-lang" onClick={() => setSiteLang(lang === "zh" ? "en" : "zh")} title={t.switchTitle} lang={lang === "zh" ? "en" : "zh-CN"}>
               {t.switchTo}
             </button>
-            <button className="nav-play" onClick={() => playDemo("bell")}>
+            <button className="nav-play" onClick={() => playDemo("bell")} title={t.navPlayTitle}>
               {t.navPlay}
             </button>
             <button

@@ -20,6 +20,7 @@ type Page = "home" | "games" | "guide" | "fulu" | "fulu-progress" | "about" | "e
 const en = {
   nav: { home: "Home", games: "Games", guide: "Guide", fulu: "Fulu", "fulu-progress": "Progress", about: "About", editor: "BBK Maker", play: "", notfound: "" } as Record<Page, string>,
   navPlay: "▶ Play",
+  navPlayTitle: "Play the demo, The Silent Bell",
   menu: "Menu",
   navLabel: "Site",
   skip: "Skip to content",
@@ -53,7 +54,7 @@ const en = {
   /** The headline: two lines, the second in the accent colour. */
   heroLines: ["Pocket RPGs,", "in your browser."],
   kicker: ["BUBU", "BUBU's Unofficial BBK Universe"],
-  monitor: { live: "Live", title: "Lantern Path", res: "160 × 96 px" },
+  monitor: { live: "Live", title: "Lantern Path", play: "▶ Play it", playLabel: "Play Lantern Path" },
   scrollHint: "Scroll",
   wordmark: "BUBU",
   heroLead: ["FMJ React: the engine behind ", "伏魔记", ", rebuilt for the web."],
@@ -154,6 +155,7 @@ export type SiteText = typeof en;
 const zh: SiteText = {
   nav: { home: "首页", games: "游戏", guide: "指南", fulu: "符箓", "fulu-progress": "进展", about: "关于", editor: "BBK Maker", play: "", notfound: "" },
   navPlay: "▶ 开始玩",
+  navPlayTitle: "玩演示游戏 The Silent Bell",
   menu: "菜单",
   navLabel: "网站",
   skip: "跳到正文",
@@ -185,7 +187,7 @@ const zh: SiteText = {
   heroTitle: "掌上 RPG，就在浏览器里。",
   heroLines: ["掌上 RPG，", "就在浏览器里。"],
   kicker: ["步步 BUBU", "步步的步步高游戏世界"],
-  monitor: { live: "实时", title: "Lantern Path", res: "160 × 96 像素" },
+  monitor: { live: "实时", title: "Lantern Path", play: "▶ 试玩", playLabel: "试玩 Lantern Path" },
   scrollHint: "向下滚动",
   wordmark: "BUBU",
   heroLead: ["FMJ React：", "《伏魔记》", "背后的引擎，为网页重新打造。"],
@@ -277,3 +279,8 @@ const zh: SiteText = {
 };
 
 export const SITE_TEXT: Record<SiteLang, SiteText> = { en, zh };
+
+/** A page's name in the site's menu (a tab's: its page's, as Fulu for its progress report); "" for a page not in it. */
+export function pageName(p: Page, lang: SiteLang): string {
+  return SITE_TEXT[lang].nav[p === "fulu-progress" ? "fulu" : p];
+}

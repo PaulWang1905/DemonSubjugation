@@ -208,14 +208,15 @@ export function RemoteAdd({ busy, onImport, inPanel, games, onPlay, failed }: Pr
 
   return (
     <section className="remote" id={inPanel ? undefined : "add-link"} aria-labelledby={inPanel ? "g-link-h" : "remote-h"}>
-      <header className="remote-top">
-        {!inPanel && (
+      {/* (in the Games page's panel, its heading and lead are the panel's) */}
+      {!inPanel && (
+        <header className="remote-top">
           <h2 id="remote-h" className="remote-h">
             {t.label}
           </h2>
-        )}
-        <p className="remote-lead">{t.lead}</p>
-      </header>
+          <p className="remote-lead">{t.lead}</p>
+        </header>
+      )}
 
       {agreed && !rereading ? (
         <p className="remote-accepted">
