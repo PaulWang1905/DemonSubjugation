@@ -127,11 +127,12 @@ const en = {
       ["目录 Home · 删除 Delete", "Home · Backspace"],
       ["帮助 · 查找 · 修改 · 发音", "F1 · F2 · F3 · F4"],
       ["插入 Insert", "Insert"],
-      ["(删除 修改 查找 插入 帮助 on the 4988: Shift, then ← ↑ ↓ → 中英符)", ""],
       ["输入法 · 中英符", "Tab · Shift"],
       ["The 4988's own Shift", "` (left of 1)"],
       ["开关 Power", "F12"],
     ] as [string, string][],
+    /** A line under the keys. */
+    keysNote: "On the 4988, 删除 修改 查找 插入 帮助 are Shift, then ← ↑ ↓ → 中英符; the keys above press both for you.",
   },
   keys: {
     controls: "On-screen controls",
@@ -267,11 +268,11 @@ const zh: PlayerText = {
       ["目录 · 删除", "Home · Backspace"],
       ["帮助 · 查找 · 修改 · 发音", "F1 · F2 · F3 · F4"],
       ["插入", "Insert"],
-      ["（词典上的删除、修改、查找、插入、帮助：先按 Shift，再按 ← ↑ ↓ → 中英符）", ""],
       ["输入法 · 中英符", "Tab · Shift"],
       ["词典自己的 Shift", "`（1 左边的键）"],
       ["开关", "F12"],
     ],
+    keysNote: "在词典上，删除、修改、查找、插入、帮助要先按 Shift，再按 ← ↑ ↓ → 中英符；上面的键会替你一起按。",
   },
   keys: {
     controls: "屏幕按键",

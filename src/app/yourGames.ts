@@ -14,3 +14,13 @@ export function lastPlayed<G extends Dated>(games: readonly G[]): G | undefined 
   for (const g of games) if (g.playedAt && (!last || g.playedAt > last.playedAt!)) last = g;
   return last;
 }
+
+/**
+ * What the top bar's Play button plays: the game the Games page's Continue
+ * card offers (the one played last, of the games still here), else The
+ * Silent Bell (a first visit, or the played games removed).
+ */
+export function topBarPlay<G extends Dated>(games: readonly G[]): { kind: "continue"; game: G } | { kind: "bell" } {
+  const game = lastPlayed(games);
+  return game ? { kind: "continue", game } : { kind: "bell" };
+}

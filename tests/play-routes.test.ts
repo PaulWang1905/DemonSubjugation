@@ -4,9 +4,9 @@
 // the device kept for each game (what a reload resumes) is one per game and OS.
 import { describe, expect, it } from "vitest";
 import { editorPath, exitTo, parsePath, playPath, type PlayTarget } from "../src/app/router";
-import { pageName } from "../src/app/siteText";
+import { pageName, pageTitle, SITE_TEXT } from "../src/app/siteText";
 import { PLAYER_TEXT } from "../src/app/playerText";
-import { byRecent, lastPlayed } from "../src/app/yourGames";
+import { byRecent, lastPlayed, topBarPlay } from "../src/app/yourGames";
 import { getGame, getProject, putGame } from "../src/storage/db";
 import { restoreDevice, saveDevice } from "../src/app/deviceStore";
 import type { Machine } from "../src/bbk/machine";
@@ -89,6 +89,39 @@ describe("your games on the Games page", () => {
     expect(lastPlayed([playedOld, added, playedNew])?.id).toBe("c");
     expect(lastPlayed([added])).toBeUndefined();
     expect(lastPlayed([])).toBeUndefined();
+  });
+
+  it("give the top bar's Play button the game the Continue card offers, else The Silent Bell", () => {
+    // a first visit, or games only added: the demo
+    expect(topBarPlay([])).toEqual({ kind: "bell" });
+    expect(topBarPlay([added])).toEqual({ kind: "bell" });
+    // a returning player: the game played last (as the Continue card), not the last added
+    const both = [playedOld, added, playedNew];
+    const top = topBarPlay(both);
+    expect(top.kind === "continue" && top.game.id).toBe("c");
+    expect(top.kind === "continue" && top.game).toBe(lastPlayed(both));
+    // the game played last removed: the one the Continue card then offers; none played left: the demo
+    const rest = topBarPlay([playedOld, added]);
+    expect(rest.kind === "continue" && rest.game.id).toBe("b");
+    expect(topBarPlay([added])).toEqual({ kind: "bell" });
+  });
+
+  it("label the top bar's button by what it plays, in both languages", () => {
+    expect(SITE_TEXT.en.navPlay).toBe("▶ Play");
+    expect(SITE_TEXT.en.navContinue).toBe("▶ Continue");
+    expect(SITE_TEXT.en.navContinueTitle("My Game")).toContain("My Game");
+    expect(SITE_TEXT.zh.navContinueTitle("我的游戏")).toContain("我的游戏");
+  });
+});
+
+describe("the browser tab's title in BBK Maker", () => {
+  it("names the open project first, and is plain on the projects list", () => {
+    expect(pageTitle("editor", "en", "Moon Well")).toBe("Moon Well · BBK Maker · BUBU");
+    expect(pageTitle("editor", "zh", "月井")).toBe("月井 · BBK Maker · BUBU");
+    expect(pageTitle("editor", "en", null)).toBe("BBK Maker · BUBU");
+    expect(pageTitle("editor", "en", "  ")).toBe("BBK Maker · BUBU");
+    // (other pages keep their own title)
+    expect(pageTitle("games", "en", "Moon Well")).toBe("Games · BUBU");
   });
 });
 

@@ -677,18 +677,13 @@ export function DevicePlayer({ game, os: wanted, onExit }: Props) {
   const optionsPanel = (
     <div className="extras-grid">
       <table className="keys">
+        {/* (the note under the keys, as wide as the table) */}
+        <caption className="keys-note">{dt.keysNote}</caption>
         <tbody>
           {dt.keys.map(([what, keys]) => (
             <tr key={what}>
-              {/* (a note without keys spans the table, so it does not widen the first column) */}
-              {keys ? (
-                <>
-                  <th>{what}</th>
-                  <td>{keys}</td>
-                </>
-              ) : (
-                <th colSpan={2}>{what}</th>
-              )}
+              <th>{what}</th>
+              <td>{keys}</td>
             </tr>
           ))}
         </tbody>

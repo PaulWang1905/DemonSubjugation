@@ -53,6 +53,9 @@ export function Library({ games, fonts, persistent, busy, messages, failed, firm
   const openLink = () => document.getElementById("add-link")?.scrollIntoView({ behavior: "smooth", block: "start" });
   // (re-render when a game's engine is chosen; the choice itself is kept in engines.ts)
   const [, setVersion] = useState(0);
+  // the game whose tile says what the Original OS needs (its choice pressed before the firmware is added)
+  const [whyFw, setWhyFw] = useState<string | null>(null);
+  const toEngines = () => document.getElementById("engines")?.scrollIntoView({ behavior: "smooth", block: "start" });
   const choose = () => input.current?.click();
   const lang = useSiteLang();
   const t = GAMES_TEXT[lang];
@@ -96,9 +99,12 @@ export function Library({ games, fonts, persistent, busy, messages, failed, firm
                       key={o.id}
                       role="radio"
                       aria-checked={o.id === engine}
-                      disabled={!o.ready}
+                      // (not ready: a press says what it needs, in place, rather than nothing; a tooltip a finger cannot see)
+                      aria-disabled={!o.ready || undefined}
+                      aria-describedby={!o.ready && whyFw === g.id ? `fw-why-${g.id}` : undefined}
                       title={o.ready ? t.engines[o.id].short : t.engines.original.needs}
                       onClick={() => {
+                        if (!o.ready) return setWhyFw((w) => (w === g.id ? null : g.id));
                         chooseEngine(g, o.id);
                         setVersion((v) => v + 1);
                       }}
@@ -109,6 +115,15 @@ export function Library({ games, fonts, persistent, busy, messages, failed, firm
                 </div>
               ) : (
                 <p className="h-meta g-engine-one">{t.engines.react.name}</p>
+              )}
+              {whyFw === g.id && !firmware.ready && (
+                <p className="g-fw-why" id={`fw-why-${g.id}`} role="status">
+                  {t.engines.original.why}
+                  {lang === "zh" ? "" : " "}
+                  <button type="button" className="link" onClick={toEngines}>
+                    {t.engines.original.how}
+                  </button>
+                </p>
               )}
               <p className="g-desc">{t.engines[engine].short}</p>
               {src && (
@@ -254,7 +269,7 @@ export function Library({ games, fonts, persistent, busy, messages, failed, firm
       </section>
 
 
-      <section className="h-section g-engines-sec">
+      <section className="h-section g-engines-sec" id="engines">
         <header className="h-sec-head">
           <h2>{t.engines.title}</h2>
           <p>{t.engines.sub}</p>

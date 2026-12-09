@@ -482,6 +482,13 @@ footer {
   font-weight: 500;
   color: var(--muted);
 }
+.keys .keys-note {
+  caption-side: bottom;
+  padding-top: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: left;
+}
 
 .opts {
   display: flex;
@@ -4081,10 +4088,32 @@ html:lang(zh-CN) .g-continue h2 {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.g-page .g-engine.seg > button:disabled {
+/* an engine not ready (the Original OS without its firmware): striped; a press says what it needs */
+.g-page .g-engine.seg > button:is(:disabled, [aria-disabled="true"]) {
   opacity: 1;
   color: color-mix(in srgb, var(--muted) 70%, transparent);
   background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--line) 80%, transparent) 6px 7px);
+  cursor: help;
+}
+@media (hover: hover) {
+  .g-page .g-engine.seg > button[aria-disabled="true"]:hover {
+    color: var(--muted);
+    background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--line) 80%, transparent) 6px 7px);
+  }
+}
+.g-fw-why {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 2px solid var(--line-strong);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.g-fw-why .link {
+  display: inline;
+  font-size: inherit;
+  white-space: nowrap;
 }
 .g-engine-one {
   padding: 8px 10px;
@@ -4671,6 +4700,14 @@ p.f-prose {
 }
 .i-keys-device tbody th {
   font-size: 16px;
+}
+/* a line under a keys table (a note, not a key) */
+.i-keys-note {
+  margin: 12px 0 0;
+  max-width: 44em;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
 }
 /* the look options: a grid of cells with rules */
 .i-cards {

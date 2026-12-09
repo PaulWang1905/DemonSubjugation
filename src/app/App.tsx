@@ -20,8 +20,9 @@ import { GameMissingPage, HomePage, NotFoundPage, SiteFooter } from "./pages";
 import { AboutPage, GuidePage } from "./InfoPages";
 import { cameFrom, editorPath, go, Link, linkPageTo, PAGES, navigate, parsePath, playPath, useRoute, type PlayTarget } from "./router";
 import { setSiteLang, useSiteLang } from "./siteLang";
-import { SITE_TEXT } from "./siteText";
+import { pageTitle, SITE_TEXT } from "./siteText";
 import { gamesText } from "./gamesText";
+import { topBarPlay } from "./yourGames";
 import { Analytics } from "@vercel/analytics/react";
 
 function copyBuffer(u: Uint8Array): ArrayBuffer {
@@ -74,6 +75,8 @@ export function App() {
   /** The messages that say something went wrong (shown as problems). */
   const [failed, setFailed] = useState<string[]>([]);
   const [persistent, setPersistent] = useState(true);
+  // the project open in BBK Maker, for the browser tab's title
+  const [projectName, setProjectName] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     const [g, h, a, fw] = await Promise.all([listGames(), getFont("HZK16"), getFont("ASC16"), listFirmware()]);
@@ -218,9 +221,9 @@ export function App() {
   // each page has its own title in the browser tab, and its own description; a game's is its name
   useEffect(() => {
     const name = now?.kind === "react" ? now.game.name : now?.kind === "device" ? (now.game?.name ?? gamesText().device.name) : null;
-    document.title = name ? `${name} · BUBU` : now?.kind === "missing" ? SITE_TEXT[lang].gameMissing.pageTitle : SITE_TEXT[lang].titles[page];
+    document.title = name ? `${name} · BUBU` : now?.kind === "missing" ? SITE_TEXT[lang].gameMissing.pageTitle : pageTitle(page, lang, projectName);
     document.querySelector('meta[name="description"]')?.setAttribute("content", SITE_TEXT[lang].descriptions[page]);
-  }, [page, lang, now]);
+  }, [page, lang, now, projectName]);
 
   // Leaving the player: back to the page it was opened from (Games, Home,
   // the Guide, BBK Maker…); opened from a link, to the Games page (a playtest: its project).
@@ -283,6 +286,8 @@ export function App() {
     };
   }, [menuOpen]);
   const playDemo = (which?: "bell" | "lantern") => go(playPath({ kind: "demo", demo: which ?? "bell" }));
+  // the top bar's Play: the game played last (as the Games page's Continue card), else The Silent Bell
+  const topPlay = topBarPlay(games);
 
   const onPlaytest = useCallback((p: { id: string; name: string; data: ArrayBuffer; names?: StoryNames }) => {
     const project = p.id.replace(/^playtest-/, "");
@@ -338,9 +343,15 @@ export function App() {
             <button className="ghost nav-lang" onClick={() => setSiteLang(lang === "zh" ? "en" : "zh")} title={t.switchTitle} lang={lang === "zh" ? "en" : "zh-CN"}>
               {t.switchTo}
             </button>
-            <button className="nav-play" onClick={() => playDemo("bell")} title={t.navPlayTitle}>
-              {t.navPlay}
-            </button>
+            {topPlay.kind === "continue" ? (
+              <button className="nav-play" onClick={() => play(topPlay.game)} title={t.navContinueTitle(topPlay.game.name)}>
+                {t.navContinue}
+              </button>
+            ) : (
+              <button className="nav-play" onClick={() => playDemo("bell")} title={t.navPlayTitle}>
+                {t.navPlay}
+              </button>
+            )}
             <button
               className="ghost nav-toggle"
               aria-label={t.menu}
@@ -375,7 +386,7 @@ export function App() {
         )}
         {/* The editor stays mounted so an open project survives tab switches and playtests. */}
         <div hidden={showPlayer || page !== "editor" || (smallScreen && !editorAnyway)}>
-          <Editor onPlaytest={onPlaytest} project={page === "editor" ? (route.project ?? null) : undefined} onProject={onProject} />
+          <Editor onPlaytest={onPlaytest} project={page === "editor" ? (route.project ?? null) : undefined} onProject={onProject} onProjectName={setProjectName} />
         </div>
         {page === "play" ? (
           now?.kind === "device" ? (

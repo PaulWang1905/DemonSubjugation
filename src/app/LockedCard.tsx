@@ -69,6 +69,7 @@ export function LockedCard({ no, game, update, busy, onImport }: Props) {
           {state === "working" ? t.locked.unlocking : t.locked.unlock}
         </button>
       </form>
+      <p className="g-source g-lock-from">{t.locked.from}</p>
       {error && (
         <p className="g-error" role="alert">
           {error}

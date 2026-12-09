@@ -21,6 +21,8 @@ const en = {
   nav: { home: "Home", games: "Games", guide: "Guide", fulu: "Fulu", "fulu-progress": "Progress", about: "About", editor: "BBK Maker", play: "", notfound: "" } as Record<Page, string>,
   navPlay: "▶ Play",
   navPlayTitle: "Play the demo, The Silent Bell",
+  navContinue: "▶ Continue",
+  navContinueTitle: (name: string) => `Continue ${name}, the game you played last`,
   menu: "Menu",
   navLabel: "Site",
   skip: "Skip to content",
@@ -156,6 +158,8 @@ const zh: SiteText = {
   nav: { home: "首页", games: "游戏", guide: "指南", fulu: "符箓", "fulu-progress": "进展", about: "关于", editor: "BBK Maker", play: "", notfound: "" },
   navPlay: "▶ 开始玩",
   navPlayTitle: "玩演示游戏 The Silent Bell",
+  navContinue: "▶ 继续玩",
+  navContinueTitle: (name: string) => `继续玩上次玩的 ${name}`,
   menu: "菜单",
   navLabel: "网站",
   skip: "跳到正文",
@@ -283,4 +287,10 @@ export const SITE_TEXT: Record<SiteLang, SiteText> = { en, zh };
 /** A page's name in the site's menu (a tab's: its page's, as Fulu for its progress report); "" for a page not in it. */
 export function pageName(p: Page, lang: SiteLang): string {
   return SITE_TEXT[lang].nav[p === "fulu-progress" ? "fulu" : p];
+}
+
+/** The browser tab's title on a page; BBK Maker's with a project open names it first. */
+export function pageTitle(p: Page, lang: SiteLang, project?: string | null): string {
+  const title = SITE_TEXT[lang].titles[p];
+  return p === "editor" && project?.trim() ? `${project.trim()} · ${title}` : title;
 }

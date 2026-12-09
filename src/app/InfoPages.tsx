@@ -359,6 +359,7 @@ export function GuidePage({ onPlayDemo }: { onPlayDemo: () => void }) {
             ))}
           </tbody>
         </table>
+        <p className="i-keys-note">{PLAYER_TEXT[lang].device.keysNote}</p>
       </section>
 
       <section className="h-section">

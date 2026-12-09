@@ -60,6 +60,8 @@ interface Props {
   project?: string | null;
   /** A project was opened (its id) or closed (null): the address follows. */
   onProject?: (id: string | null) => void;
+  /** The open project's name (null: none open), as it is renamed too: the browser tab's title shows it. */
+  onProjectName?: (name: string | null) => void;
 }
 
 interface Open {
@@ -147,9 +149,13 @@ function storyNames(notes: ProjectNotes): { flags: Record<string, string>; varia
   return { flags: names(notes.flags), variables: names(notes.variables) };
 }
 
-export function Editor({ onPlaytest, project, onProject }: Props) {
+export function Editor({ onPlaytest, project, onProject, onProjectName }: Props) {
   const [projects, setProjects] = useState<StoredProject[]>([]);
   const [cur, setCur] = useState<Open | null>(null);
+  const curName = cur?.name ?? null;
+  useEffect(() => {
+    onProjectName?.(curName);
+  }, [curName, onProjectName]);
   const [status, setStatus] = useState<{ text: string; kind: "saving" | "saved" | "error" } | null>(null);
   const [exporting, setExporting] = useState(false);
   const [version, setVersion] = useState(0);

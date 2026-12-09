@@ -80,6 +80,8 @@ const en = {
       ready: (n: number) => `Ready · ${n} of ${ALL_REGIONS.length} files`,
       missing: "Needs its files",
       needs: "Add the 4988's firmware files first (below)",
+      why: "Needs BBK's own firmware, which is not ours to share. Add its files (0E00.DAT and 4988.font at least) with Add a game, or drop them on this page.",
+      how: "How to add the firmware ↓",
     },
     fonts: {
       name: "Original fonts",
@@ -94,6 +96,7 @@ const en = {
     update: "New version · needs the password",
     password: "Password",
     passwordFor: (name: string) => `Password for ${name}`,
+    from: "Password from the translator.",
     unlock: "Unlock",
     unlocking: "Unlocking…",
     wrong: "Wrong password.",
@@ -249,6 +252,8 @@ const zh: GamesText = {
       ready: (n: number) => `可用 · 已添加 ${n}/${ALL_REGIONS.length} 个文件`,
       missing: "需要固件文件",
       needs: "请先添加 4988 的固件文件（见下方）",
+      why: "需要步步高自己的固件，本站不能提供。用“添加游戏”添加它的文件（至少 0E00.DAT 和 4988.font），或者直接拖到这个页面上。",
+      how: "怎样添加固件 ↓",
     },
     fonts: {
       name: "原版字库",
@@ -263,6 +268,7 @@ const zh: GamesText = {
     update: "新版本 · 需要密码",
     password: "密码",
     passwordFor: (name: string) => `${name} 的密码`,
+    from: "密码请向译者索取。",
     unlock: "解锁",
     unlocking: "正在解锁…",
     wrong: "密码不对。",
