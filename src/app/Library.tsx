@@ -7,7 +7,9 @@ import { LockedCard } from "./LockedCard";
 import { LOCKED_GAMES } from "./lockedGame";
 import { GAMES_TEXT, type GamesText } from "./gamesText";
 import { useSiteLang, type SiteLang } from "./siteLang";
-import { Arrow, Tile } from "./Tile";
+import { Arrow, Cart, Tile } from "./Tile";
+import { SecHead } from "./Entry";
+import { PixelText } from "./PixelText";
 import { Link } from "./router";
 import { LoadingMark } from "./Loading";
 import { byRecent, lastPlayed } from "./yourGames";
@@ -59,6 +61,8 @@ export function Library({ games, fonts, persistent, busy, messages, failed, firm
   const choose = () => input.current?.click();
   const lang = useSiteLang();
   const t = GAMES_TEXT[lang];
+  // (the other language's words: the glosses beside the headings)
+  const o = GAMES_TEXT[lang === "zh" ? "en" : "zh"];
   // a locked game is shown until this version of it has been unlocked and added
   const locked = LOCKED_GAMES.filter((l) => !games.some((g) => g.id === l.id));
   const news = messages.filter((m) => !seen.includes(m));
@@ -71,6 +75,7 @@ export function Library({ games, fonts, persistent, busy, messages, failed, firm
     <section className="g-shelf" id="your-games">
       <div className="g-shelf-head">
         <h2 className="h-kicker">{t.yours}</h2>
+        <PixelText className="g-shelf-gloss" text={o.yours.toUpperCase()} />
         <span className="h-meta">{t.count(games.length)}</span>
       </div>
       {games.length === 0 && (
@@ -89,6 +94,7 @@ export function Library({ games, fonts, persistent, busy, messages, failed, firm
               key={g.id}
               no={i + 1}
               art={g.name}
+              tab={g.format === "gam" ? t.tab.gam : t.tab.lib}
               title={g.name}
               meta={[g.format === "gam" ? t.kind.gam : t.kind.lib, size(g.size), g.playedAt ? t.played(added(g.playedAt, lang)) : g.addedAt ? added(g.addedAt, lang) : ""].filter(Boolean).join(" · ")}
             >
@@ -185,8 +191,10 @@ export function Library({ games, fonts, persistent, busy, messages, failed, firm
 
       <header className="g-head">
         <div>
-          <p className="h-kicker">{t.eyebrow}</p>
-          <h1>{t.title}</h1>
+          <div className="entry entry-title">
+            <h1>{t.title}</h1>
+            <PixelText className="gloss" text={o.title.toUpperCase()} />
+          </div>
           <p className="g-lead">{t.lead}</p>
         </div>
         <div className="g-head-add">
@@ -231,19 +239,20 @@ export function Library({ games, fonts, persistent, busy, messages, failed, firm
       <section className="g-shelf" id="games">
         <div className="g-shelf-head">
           <h2 className="h-kicker">{t.builtIn}</h2>
+          <PixelText className="g-shelf-gloss" text={o.builtIn.toUpperCase()} />
           <span className="h-meta">{t.count(2 + locked.length + (firmware.ready ? 1 : 0))}</span>
         </div>
         <ul className="g-grid">
-          <Tile no={++no} art="THE SILENT BELL" meta={t.bellMeta} title="The Silent Bell">
+          <Tile no={++no} art="THE SILENT BELL" tab={t.tab.demo} meta={t.bellMeta} title="The Silent Bell">
             <p className="g-desc">{t.bellDesc}</p>
             <Play t={t} onClick={() => onPlayDemo("bell")} />
           </Tile>
-          <Tile no={++no} art="LANTERN PATH" meta={t.lanternMeta} title="Lantern Path">
+          <Tile no={++no} art="LANTERN PATH" tab={t.tab.demo} meta={t.lanternMeta} title="Lantern Path">
             <p className="g-desc">{t.lanternDesc}</p>
             <Play t={t} onClick={() => onPlayDemo("lantern")} />
           </Tile>
           {firmware.ready && (
-            <Tile no={++no} art="LONGMAN 4988" meta={t.device.meta} title={t.device.name}>
+            <Tile no={++no} art="LONGMAN 4988" tab={t.tab.device} meta={t.device.meta} title={t.device.name}>
               <p className="g-desc">{t.device.desc}</p>
               <Play t={t} label={t.device.turnOn} onClick={onTurnOn} />
             </Tile>
@@ -270,10 +279,9 @@ export function Library({ games, fonts, persistent, busy, messages, failed, firm
 
 
       <section className="h-section g-engines-sec" id="engines">
-        <header className="h-sec-head">
-          <h2>{t.engines.title}</h2>
-          <p>{t.engines.sub}</p>
-        </header>
+        <SecHead title={t.engines.title} gloss={o.engines.title}>
+          {t.engines.sub}
+        </SecHead>
         <div className="g-rows">
           {(
             [
@@ -322,9 +330,7 @@ function LastPlayed({ game: g, engine, t, lang, onPlay }: { game: StoredGame; en
   const resumes = engine !== "react" && !!g.playedAt;
   return (
     <section className="g-continue" aria-labelledby="g-continue-h">
-      <div className="g-art g-continue-art" aria-hidden="true">
-        <span className="g-logo">{g.name}</span>
-      </div>
+      <Cart tab={g.format === "gam" ? t.tab.gam : t.tab.lib} label={g.name} wrap={14} className="g-continue-art" />
       <div className="g-continue-body">
         <p className="h-kicker">{t.last.kicker}</p>
         <h2 id="g-continue-h" title={g.name}>

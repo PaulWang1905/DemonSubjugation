@@ -8,6 +8,8 @@ import { useSiteLang, type SiteLang } from "./siteLang";
 import { Arrow } from "./Tile";
 import { FULU_COUNTS, FULU_SPEED, fuluSummary, GAMES, REMAINING } from "./fuluGames";
 import { FuluTabs } from "./FuluProgressPage";
+import { SecHead } from "./Entry";
+import { PixelText } from "./PixelText";
 
 const SUMMARY = fuluSummary();
 const runs = (f: (g: (typeof GAMES)[number]) => boolean) => GAMES.filter((g) => f(g) && g.onFulu !== "stops").length;
@@ -21,7 +23,13 @@ const TEXT = {
   en: {
     kicker: "Engine · open source",
     title: "Fulu",
-    lead: "The games of a 2004 pocket dictionary, playing in your browser with no firmware needed. Fulu is a new operating system for the device, written from scratch.",
+    /** The page's head is a dictionary entry: the word, its reading, its part of speech and two senses. */
+    reading: "fúlù",
+    pos: "n.",
+    senses: [
+      "A written charm of Chinese folklore, the kind 伏魔记's demon hunters carry.",
+      "A new operating system for the Longman 4988, written from scratch, so the games of a 2004 pocket dictionary play in your browser with no firmware.",
+    ],
     play: "Play a game on Fulu",
     progress: "See the progress report",
     stats: [
@@ -34,8 +42,7 @@ const TEXT = {
     why: [
       "The Longman 4988 is an electronic dictionary BBK (步步高) made in 2004. Besides its dictionaries it played games, and its players wrote many of their own, a lot of them with BBK's RPG kit: 伏魔记 is one of the best known.",
       "Those games ask the device's operating system for everything: drawing, text, keys, timers, saving. To play them today you need the device, or an emulator and BBK's firmware, and the firmware is BBK's to share, not ours.",
-      "So Fulu takes the firmware's place. The game runs exactly as it was written; whenever it asks the operating system for something, Fulu answers, just as BBK's would.",
-      "符箓 (fúlù) are the written charms of Chinese folklore, the kind 伏魔记's demon hunters carry. This one brings the games back.",
+      "So Fulu takes the firmware's place. The game runs exactly as it was written; whenever it asks the operating system for something, Fulu answers, just as BBK's would. Like the charm it is named after, it brings the games back.",
     ],
     stackTitle: "Where Fulu sits",
     stack: ["The game", "its own code, unchanged", "Fulu", "a new operating system, in place of BBK's", "The emulated 4988", "its chips: processor, memory, screen, keys", "Your browser"],
@@ -64,7 +71,10 @@ const TEXT = {
       ["At the device's pace", "Each answer takes as long as it did on the real device, so games keep their original speed."],
     ],
     checkTitle: "How we know it is right",
-    checkText: `We ran BBK's original system and Fulu side by side. From the same moment of a game, the original answers a call, then Fulu answers it, and the two machines are compared, down to every byte of memory. In the ${SUMMARY.full} games compared in full, over hundreds of thousands of calls: no differences. Every other program has been compared too, for a minute of play or longer. The only differences found: the original's own input bar for Chinese, which Fulu does not draw (the owner's choice); one byte of a new save file's directory entry; and once, in 武林新传, a message box's timer count. All are listed in the progress report.`,
+    checkText: [
+      `We ran BBK's original system and Fulu side by side. From the same moment of a game, the original answers a call, then Fulu answers it, and the two machines are compared down to every byte of memory. In the ${SUMMARY.full} games compared in full, over hundreds of thousands of calls: no differences. Every other program has been compared too, for a minute of play or longer.`,
+      "The only differences found: the original's own input bar for Chinese, which Fulu does not draw (the owner's choice); one byte of a new save file's directory entry; and once, in 武林新传, a message box's timer count. All are listed in the progress report.",
+    ],
     check: ["Same moment of a game", "The original answers", "Fulu answers", "Compare everything", "byte by byte"],
     faqTitle: "Good to know",
     faq: [
@@ -85,7 +95,12 @@ const TEXT = {
   zh: {
     kicker: "引擎 · 开源",
     title: "符箓",
-    lead: "2004 年一台掌上词典里的游戏，不需要固件，就能在浏览器里玩。符箓是为这台机器从零重写的操作系统。",
+    reading: "fúlù",
+    pos: "名",
+    senses: [
+      "中国民间传说里写成的符咒，伏魔记里的降妖人随身带着的那种。",
+      "为朗文 4988 从零写成的新操作系统，让这台 2004 年的掌上词典里的游戏，不用固件就能在浏览器里玩。",
+    ],
     play: "用符箓玩一款游戏",
     progress: "查看进展报告",
     stats: [
@@ -98,8 +113,7 @@ const TEXT = {
     why: [
       "朗文 4988 是步步高 2004 年出的电子词典。除了查词典，它还能玩游戏；玩家们也写了很多自己的游戏，不少是用步步高的 RPG 工具做的，伏魔记就是最有名的之一。",
       "这些游戏画图、文字、按键、计时、存档，全都要向机器的操作系统请求。今天要玩它们，得有这台机器，或者模拟器加上步步高的固件，而固件属于步步高，本站不能提供。",
-      "于是由符箓代替固件。游戏完全按原样运行；每当它向系统请求什么，就由符箓来回答，和步步高的系统一样。",
-      "符箓是中国民间传说里写成的符咒，伏魔记里的降妖人就随身带着。这一道符，让这些游戏重新活过来。",
+      "于是由符箓代替固件。游戏完全按原样运行；每当它向系统请求什么，就由符箓来回答，和步步高的系统一样。就像它名字里的那道符，它让这些游戏重新活了过来。",
     ],
     stackTitle: "符箓在哪一层",
     stack: ["游戏", "它自己的代码，原样运行", "符箓", "新的操作系统，代替步步高的", "模拟的 4988", "它的芯片：处理器、内存、屏幕、按键", "你的浏览器"],
@@ -128,7 +142,10 @@ const TEXT = {
       ["真机的节奏", "每次回答花的时间和真机一样，游戏保持原来的速度。"],
     ],
     checkTitle: "怎么知道它是对的",
-    checkText: `我们让步步高的原版系统和符箓并排运行。从游戏的同一时刻出发，先让原版回答一次调用，再让符箓回答，然后比较两台机器，直到内存的每一个字节。完整对比的 ${SUMMARY.full} 款游戏，数十万次调用：没有任何差异。其余每个程序也都对比过，一分钟或更长的试玩。发现的差异只有：原版系统自带的中文输入栏（符箓不绘制，这是作者的选择）；新存档文件目录项中的一个字节；以及在武林新传中出现过一次的消息框定时器计数。都列在进展报告里。`,
+    checkText: [
+      `我们让步步高的原版系统和符箓并排运行。从游戏的同一时刻出发，先让原版回答一次调用，再让符箓回答，然后比较两台机器，一直比到内存的每一个字节。完整对比的 ${SUMMARY.full} 款游戏，数十万次调用，没有任何差异。其余每个程序也都对比过，至少一分钟的试玩。`,
+      "发现的差异只有三处：原版系统自带的中文输入栏（符箓不绘制，这是作者的选择）；新存档文件目录项中的一个字节；以及武林新传里出现过一次的消息框定时器计数。都列在进展报告里。",
+    ],
     check: ["游戏的同一时刻", "原版回答", "符箓回答", "全部比较", "逐字节"],
     faqTitle: "须知",
     faq: [
@@ -233,21 +250,44 @@ function CheckDiagram({ steps }: { steps: string[] }) {
   );
 }
 
+/** A talisman: a strip of yellow paper with 符箓 written down it in cinnabar pixels (decoration). */
+function Talisman() {
+  return (
+    <div className="f-talisman" aria-hidden="true">
+      <span className="f-talisman-rule" />
+      <PixelText className="f-talisman-text" text={"符\n箓"} gap={6} lang="zh-CN" />
+      <span className="f-talisman-rule" />
+      <PixelText className="f-talisman-foot" text="4988" />
+    </div>
+  );
+}
+
 export function FuluPage() {
   const lang: SiteLang = useSiteLang();
   const t = TEXT[lang];
+  const o = TEXT[lang === "zh" ? "en" : "zh"];
   return (
     <div className="f-page library page">
       <FuluTabs lang={lang} />
-      <header className="f-head">
-        <p className="h-kicker">{t.kicker}</p>
-        <h1>
-          {t.title}
-          <span className="f-glyph" aria-hidden="true">
-            {lang === "zh" ? "Fulu" : "符箓"}
-          </span>
-        </h1>
-        <p className="f-lead">{t.lead}</p>
+      <header className="f-head f-entry-head">
+        <div className="f-entry">
+          <p className="h-kicker">{t.kicker}</p>
+          {/* the dictionary's entry for the word: headword, the other language, reading, part of speech, senses */}
+          <div className="f-headword">
+            <h1>{t.title}</h1>
+            <span className="f-reading">
+              <PixelText className="gloss" text={o.title.toUpperCase()} />
+              <span className="f-pinyin">{t.reading}</span>
+              <span className="f-pos">{t.pos}</span>
+            </span>
+          </div>
+          <ol className="f-senses">
+            {t.senses.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ol>
+        </div>
+        <Talisman />
         <div className="f-cta">
           <Link to="games" className="h-btn h-btn-dark">
             {t.play}
@@ -270,9 +310,7 @@ export function FuluPage() {
       </dl>
 
       <section className="h-section">
-        <header className="h-sec-head">
-          <h2>{t.whyTitle}</h2>
-        </header>
+        <SecHead title={t.whyTitle} gloss={o.whyTitle} />
         <div className="f-two">
           <div className="f-prose">
             {t.why.map((p) => (
@@ -287,10 +325,9 @@ export function FuluPage() {
       </section>
 
       <section className="h-section">
-        <header className="h-sec-head">
-          <h2>{t.gamesTitle}</h2>
-          <p>{t.gamesLead}</p>
-        </header>
+        <SecHead title={t.gamesTitle} gloss={o.gamesTitle}>
+          {t.gamesLead}
+        </SecHead>
         <div className="fl-cards">
           {t.cards.map(([title, text, count]) => (
             <div key={title} className="fl-card">
@@ -315,9 +352,7 @@ export function FuluPage() {
       </section>
 
       <section className="h-section">
-        <header className="h-sec-head">
-          <h2>{t.extrasTitle}</h2>
-        </header>
+        <SecHead title={t.extrasTitle} gloss={o.extrasTitle} />
         <ul className="fl-extras">
           {t.extras.map(([title, text]) => (
             <li key={title}>
@@ -329,9 +364,7 @@ export function FuluPage() {
       </section>
 
       <section className="h-section">
-        <header className="h-sec-head">
-          <h2>{t.howTitle}</h2>
-        </header>
+        <SecHead title={t.howTitle} gloss={o.howTitle} />
         <div className="g-rows">
           {t.how.map(([title, text], i) => (
             <div key={title} className="f-row">
@@ -344,19 +377,19 @@ export function FuluPage() {
       </section>
 
       <section className="h-section">
-        <header className="h-sec-head">
-          <h2>{t.checkTitle}</h2>
-          <p>{t.checkText}</p>
-        </header>
+        <SecHead title={t.checkTitle} gloss={o.checkTitle} />
+        <div className="f-prose f-cols">
+          {t.checkText.map((p) => (
+            <p key={p}>{p}</p>
+          ))}
+        </div>
         <figure className="f-fig wide">
           <CheckDiagram steps={t.check} />
         </figure>
       </section>
 
       <section className="h-section">
-        <header className="h-sec-head">
-          <h2>{t.faqTitle}</h2>
-        </header>
+        <SecHead title={t.faqTitle} gloss={o.faqTitle} />
         <div className="fl-faq">
           {t.faq.map(([q, a]) => (
             <details key={q}>

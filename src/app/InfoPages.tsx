@@ -10,6 +10,8 @@ import { PLAYER_TEXT } from "./playerText";
 import { useSiteLang } from "./siteLang";
 import { SITE_TEXT } from "./siteText";
 import { Arrow } from "./Tile";
+import { SecHead } from "./Entry";
+import { PixelText } from "./PixelText";
 
 type Row = [title: string, text: string];
 
@@ -23,9 +25,8 @@ const SPEED_MIN = Math.min(...SPEEDS), SPEED_MAX = Math.max(...SPEEDS);
 
 const GUIDE = {
   en: {
-    kicker: "Guide",
     title: "How to play",
-    lead: "Add a game, pick the engine it runs on, play with a keyboard or a phone's keypad, and keep your progress. Everything stays in this browser.",
+    lead: "Add a game, pick an engine, play with a keyboard or on your phone, and keep your saves. Everything stays in this browser.",
     cta: "Open your games",
     demo: "Play The Silent Bell",
     stats: [
@@ -36,15 +37,15 @@ const GUIDE = {
     ],
     startTitle: "Start in three steps",
     start: [
-      ["Add a game", "The two demos are already there. Add your own on the Games page: a .lib (a game for BBK's RPG engine, like 伏魔记's DAT.LIB) or a .gam (a program for the Longman 4988), from a file, by dropping it, or from a link."],
+      ["Add a game", "The two demos are already there. Add your own on the Games page, from a file, by dropping it or from a link: a .lib (a game for BBK's RPG engine, like 伏魔记's DAT.LIB) or a .gam (a Longman 4988 program)."],
       ["Pick an engine", "Each game shows the engines it can run on. Choose once; the game remembers it."],
       ["Play, and save", "Save in the game's own menu whenever you like. For 4988 games you can also keep save states and export everything to a file."],
     ] as Row[],
     enginesTitle: "Three engines",
     enginesText: "A game made with the RPG kit (the 伏魔记 series, 英雄坛说) can play on any of them; other .gam programs on Fulu or the original OS.",
     engines: [
-      ["FMJ React", "The site's own engine: the game's data remastered, with HD text, wider maps, More text and the debug menu. Plays .lib files and the library inside a kit .gam."],
-      ["Fulu", `The site's stand-in for the 4988's operating system: the game's own code runs as on the device, no firmware needed. ${FULU_EN}`],
+      ["FMJ React", "Our own engine: the game's data, remastered with HD text, wider maps, more text per page and a debug menu. Plays .lib files and the game inside a kit .gam."],
+      ["Fulu", `Our stand-in for the 4988's operating system: the game's own code runs as on the device, no firmware needed. ${FULU_EN}`],
       ["Original OS", "BBK's firmware, emulated. Add its files on the Games page and every .gam runs exactly as it did on the device."],
     ] as Row[],
     fuluTitle: "4988 games on Fulu",
@@ -58,7 +59,7 @@ const GUIDE = {
     controlsTitle: "Controls",
     controlsText: "On a phone the keypad appears by itself (on a computer, turn it on under Controls & options): slide your thumb on the d-pad to turn, and hold a direction with A.",
     deviceKeysTitle: "4988 games",
-    deviceKeysText: "On Fulu or the original OS, the device's own keys are on your keyboard. The on-screen keypad gives the arrows, the page keys, 输入 Enter (A) and 跳出 Exit (B), and a row under it the other keys some games need: R, Space, 帮助, 删除, 修改, 查找 and 插入. The 4988 prints those five beside the arrows and 中英符 and has you press Shift first; the player does that for you.",
+    deviceKeysText: "On Fulu or the Original OS, the device's own keys are on your keyboard (below). The on-screen keypad has the arrows, the page keys, 输入 Enter (A) and 跳出 Exit (B); the row under it has the other keys some games need: R, Space, 帮助, 删除, 修改, 查找 and 插入. On the 4988 those last five are printed beside the arrows and 中英符 and need Shift first; the player presses it for you.",
     deviceKeysHead: ["Device key", "Keyboard"],
     savesTitle: "Keeping your progress",
     saves: [
@@ -76,13 +77,12 @@ const GUIDE = {
       ["Debug menu", "Hold the screen to open it: the party's stats, money, items, story flags and random battles, changed in the running game."],
     ] as Row[],
     makeTitle: "Make your own",
-    make: "The editor paints maps, writes the story, draws sprites and playtests in one click. Export the game as a .lib, or as a .gam that opens on FMJ React by default.",
+    make: "BBK Maker paints maps, writes the story, draws sprites and playtests in one click. Export your game as a .lib, or as a .gam that opens on FMJ React.",
     makeCta: "Open BBK Maker",
   },
   zh: {
-    kicker: "指南",
     title: "怎么玩",
-    lead: "添加游戏，选择运行它的引擎，用键盘或手机按键游玩，并保存进度。所有内容都只保存在这个浏览器里。",
+    lead: "添加游戏，选个引擎，用键盘或手机来玩，再把进度存好。一切都留在这个浏览器里。",
     cta: "打开你的游戏",
     demo: "试玩 The Silent Bell",
     stats: [
@@ -93,15 +93,15 @@ const GUIDE = {
     ],
     startTitle: "三步开始",
     start: [
-      ["添加游戏", "两款演示游戏已经在了。在“游戏”页添加你自己的：.lib（步步高 RPG 引擎的游戏，例如伏魔记的 DAT.LIB）或 .gam（朗文 4988 的程序），可以选择文件、拖放，或通过链接添加。"],
+      ["添加游戏", "两款演示已经在了。在“游戏”页添加你自己的：选择文件、直接拖进来，或者通过链接都行。.lib 是步步高 RPG 引擎的游戏（比如伏魔记的 DAT.LIB），.gam 是朗文 4988 的程序。"],
       ["选择引擎", "每个游戏会列出它能运行的引擎。选一次即可，游戏会记住。"],
       ["游玩并存档", "随时在游戏自己的菜单里存档。4988 游戏还可以使用即时存档，并把一切导出到文件。"],
     ] as Row[],
     enginesTitle: "三种引擎",
     enginesText: "用 RPG 工具制作的游戏（伏魔记系列、英雄坛说）可以在任何一种上运行；其他 .gam 程序可在符箓或原版系统上运行。",
     engines: [
-      ["FMJ React", "本站自己的引擎：重制游戏数据，带高清文字、更宽地图、更多文字和调试菜单。可玩 .lib 文件，以及 RPG 工具 .gam 里的资源库。"],
-      ["符箓", `本站替代 4988 操作系统的实现：游戏自己的代码像在掌机上一样运行，不需要固件。${FULU_ZH}`],
+      ["FMJ React", "本站自己的引擎：重制游戏数据，加上高清文字、更宽地图、每页更多文字和调试菜单。能玩 .lib 文件，以及 RPG 工具 .gam 里的游戏。"],
+      ["符箓", `本站替 4988 写的操作系统：游戏自己的代码像在掌机上一样运行，不需要固件。${FULU_ZH}`],
       ["原版系统", "模拟步步高的固件。在“游戏”页添加它的文件后，每个 .gam 都和在掌机上完全一样。"],
     ] as Row[],
     fuluTitle: "在符箓上玩 4988 游戏",
@@ -115,7 +115,7 @@ const GUIDE = {
     controlsTitle: "操作",
     controlsText: "在手机上按键会自动出现（在电脑上可在“操作和选项”里打开）：用拇指在方向键上滑动来转向，按住 A 可以持续走。",
     deviceKeysTitle: "4988 游戏",
-    deviceKeysText: "在符箓或原版系统上，掌机自己的按键都在键盘上。屏幕按键提供方向键、翻页键、输入（A）和跳出（B），下面一排是有些游戏要用的其他按键：R、空格、帮助、删除、修改、查找和插入。4988 把后五个印在方向键和中英符旁边，要先按 Shift；播放器会替你按。",
+    deviceKeysText: "在符箓或原版系统上，掌机自己的按键都在键盘上（见下表）。屏幕按键有方向键、翻页键、输入（A）和跳出（B）；下面一排是有些游戏要用的其他键：R、空格、帮助、删除、修改、查找和插入。4988 把后五个印在方向键和中英符旁边，要先按 Shift，播放器会替你按。",
     deviceKeysHead: ["掌机按键", "键盘"],
     savesTitle: "保存进度",
     saves: [
@@ -133,15 +133,14 @@ const GUIDE = {
       ["调试菜单", "按住画面打开：在运行中的游戏里修改队伍属性、金钱、物品、剧情标志和随机战斗。"],
     ] as Row[],
     makeTitle: "做你自己的游戏",
-    make: "编辑器可以画地图、写剧情、画角色，一键试玩。可以把游戏导出为 .lib，或导出为默认用 FMJ React 打开的 .gam。",
+    make: "BBK Maker 能画地图、写剧情、画角色，一键试玩。做好的游戏可以导出为 .lib，或导出为默认用 FMJ React 打开的 .gam。",
     makeCta: "打开 BBK Maker",
   },
 };
 
 const ABOUT = {
   en: {
-    kicker: "About",
-    title: "A pocket RPG engine, rebuilt for the web",
+    title: "BBK's pocket RPGs, rebuilt for the web",
     lead: "In the 2000s, BBK's electronic dictionaries came with a small role-playing game engine. 伏魔记 was its best-known game, and fans went on to make many more. BUBU (BUBU's Unofficial BBK Universe) brings them to the browser: a fan project, not affiliated with BBK.",
     facts: [
       ["TS", "TypeScript and React, no plugins"],
@@ -152,7 +151,7 @@ const ABOUT = {
     storyTitle: "What it is",
     story: [
       "The site's own engine, FMJ React, is a TypeScript port of fmj.kt, the open-source re-implementation, checked against a reconstruction of the original engine so that battles, scripts and items behave as they did on the device. On top it adds HD text, an LCD look, wider maps, more text per page, a phone layout and a complete game editor, BBK Maker.",
-      "For the games as they were, it also emulates the Longman 4988 handheld, with either BBK's own firmware or Fulu, an operating system written for this site so the games run without it.",
+      "For the games exactly as they were, it also emulates the Longman 4988, running either BBK's own firmware or Fulu, an operating system written for this site so the games run without it.",
     ],
     enginesTitle: "Three engines",
     engines: [
@@ -175,8 +174,7 @@ const ABOUT = {
     issue: "Report a problem",
   },
   zh: {
-    kicker: "关于",
-    title: "掌上 RPG 引擎，为网页重建",
+    title: "步步高的掌上 RPG，为网页重建",
     lead: "2000 年代，步步高电子词典自带一个小型角色扮演游戏引擎。伏魔记是其中最有名的游戏，玩家们后来又做了许多。步步 BUBU（步步的步步高游戏世界）把它们带到浏览器里：一个爱好者项目，与步步高公司无关。",
     facts: [
       ["TS", "TypeScript 和 React，无需插件"],
@@ -253,14 +251,24 @@ function Stats({ items }: { items: string[][] }) {
   );
 }
 
+/** A page's title, and its gloss in the other language beneath, in pixel type. */
+function PageTitle({ title, gloss, className }: { title: string; gloss: string; className?: string }) {
+  return (
+    <div className="entry entry-title">
+      <h1 className={className}>{title}</h1>
+      <PixelText className="gloss" text={gloss.toUpperCase()} wrap={22} />
+    </div>
+  );
+}
+
 export function GuidePage({ onPlayDemo }: { onPlayDemo: () => void }) {
   const lang = useSiteLang();
   const t = GUIDE[lang], keys = SITE_TEXT[lang].guide;
+  const o = GUIDE[lang === "zh" ? "en" : "zh"];
   return (
     <div className="f-page library page">
       <header className="f-head">
-        <p className="h-kicker">{t.kicker}</p>
-        <h1>{t.title}</h1>
+        <PageTitle title={t.title} gloss={o.title} />
         <p className="f-lead">{t.lead}</p>
         <div className="f-cta">
           <Link to="games" className="h-btn h-btn-dark">
@@ -276,38 +284,40 @@ export function GuidePage({ onPlayDemo }: { onPlayDemo: () => void }) {
       <Stats items={t.stats} />
 
       <section className="h-section">
-        <header className="h-sec-head">
-          <h2>{t.startTitle}</h2>
-        </header>
-        <Rows rows={t.start} />
+        <SecHead title={t.startTitle} gloss={o.startTitle} />
+        {/* three steps across, each under its number in the device's pixel type */}
+        <ol className="i-steps">
+          {t.start.map(([title, text], i) => (
+            <li key={title}>
+              <PixelText className="i-step-no" text={String(i + 1)} />
+              <h3>{title}</h3>
+              <p>{text}</p>
+            </li>
+          ))}
+        </ol>
       </section>
 
       <section className="h-section">
-        <header className="h-sec-head">
-          <h2>{t.enginesTitle}</h2>
-          <p>{t.enginesText}</p>
-        </header>
+        <SecHead title={t.enginesTitle} gloss={o.enginesTitle}>
+          {t.enginesText}
+        </SecHead>
         <Rows rows={t.engines} />
       </section>
 
       <section className="h-section">
-        <header className="h-sec-head">
-          <h2>{t.fuluTitle}</h2>
-          <p>
-            <Link to="fulu" className="i-more">
-              {t.fuluMore}
-              <Arrow />
-            </Link>
-          </p>
-        </header>
+        <SecHead title={t.fuluTitle} gloss={o.fuluTitle}>
+          <Link to="fulu" className="i-more">
+            {t.fuluMore}
+            <Arrow />
+          </Link>
+        </SecHead>
         <Rows rows={t.fulu} />
       </section>
 
       <section className="h-section">
-        <header className="h-sec-head">
-          <h2>{t.controlsTitle}</h2>
-          <p>{t.controlsText}</p>
-        </header>
+        <SecHead title={t.controlsTitle} gloss={o.controlsTitle}>
+          {t.controlsText}
+        </SecHead>
         <table className="i-keys">
           <thead>
             <tr>
@@ -363,16 +373,12 @@ export function GuidePage({ onPlayDemo }: { onPlayDemo: () => void }) {
       </section>
 
       <section className="h-section">
-        <header className="h-sec-head">
-          <h2>{t.savesTitle}</h2>
-        </header>
+        <SecHead title={t.savesTitle} gloss={o.savesTitle} />
         <Rows rows={t.saves} />
       </section>
 
       <section className="h-section">
-        <header className="h-sec-head">
-          <h2>{t.lookTitle}</h2>
-        </header>
+        <SecHead title={t.lookTitle} gloss={o.lookTitle} />
         <ul className="i-cards">
           {t.look.map(([title, text]) => (
             <li key={title}>
@@ -398,20 +404,19 @@ export function GuidePage({ onPlayDemo }: { onPlayDemo: () => void }) {
 }
 
 export function AboutPage() {
-  const t = ABOUT[useSiteLang()];
+  const lang = useSiteLang();
+  const t = ABOUT[lang];
+  const o = ABOUT[lang === "zh" ? "en" : "zh"];
   return (
     <div className="f-page library page">
       <header className="f-head">
-        <p className="h-kicker">{t.kicker}</p>
-        <h1 className="i-title">{t.title}</h1>
+        <PageTitle title={t.title} gloss={o.title} className="i-title" />
         <p className="f-lead">{t.lead}</p>
       </header>
       <Stats items={t.facts} />
 
       <section className="h-section">
-        <header className="h-sec-head">
-          <h2>{t.storyTitle}</h2>
-        </header>
+        <SecHead title={t.storyTitle} gloss={o.storyTitle} />
         <div className="f-prose i-prose">
           {t.story.map((p) => (
             <p key={p}>{p}</p>
@@ -420,29 +425,22 @@ export function AboutPage() {
       </section>
 
       <section className="h-section">
-        <header className="h-sec-head">
-          <h2>{t.enginesTitle}</h2>
-          <p>
-            <Link to="fulu" className="i-more">
-              {t.fuluMore}
-              <Arrow />
-            </Link>
-          </p>
-        </header>
+        <SecHead title={t.enginesTitle} gloss={o.enginesTitle}>
+          <Link to="fulu" className="i-more">
+            {t.fuluMore}
+            <Arrow />
+          </Link>
+        </SecHead>
         <Rows rows={t.engines} />
       </section>
 
       <section className="h-section">
-        <header className="h-sec-head">
-          <h2>{t.builtTitle}</h2>
-        </header>
+        <SecHead title={t.builtTitle} gloss={o.builtTitle} />
         <Rows rows={t.built} links={LINKS} />
       </section>
 
       <section className="h-section">
-        <header className="h-sec-head">
-          <h2>{t.privacyTitle}</h2>
-        </header>
+        <SecHead title={t.privacyTitle} gloss={o.privacyTitle} />
         <div className="f-prose i-prose">
           <p>{t.privacy}</p>
         </div>

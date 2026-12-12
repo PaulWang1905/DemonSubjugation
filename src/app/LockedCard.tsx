@@ -40,7 +40,7 @@ export function LockedCard({ no, game, update, busy, onImport }: Props) {
   };
 
   return (
-    <Tile no={no} art={game.name.toUpperCase()} meta={update ? t.locked.update : t.locked.status} title={game.name} className="g-locked">
+    <Tile no={no} art={game.name.toUpperCase()} tab={t.tab.locked} meta={update ? t.locked.update : t.locked.status} title={game.name} className="g-locked">
       <p className="g-desc">{lang === "zh" && game.descZh ? game.descZh : game.desc}</p>
       {game.source && (
         <p className="g-source">

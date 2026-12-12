@@ -23,6 +23,7 @@ import { setSiteLang, useSiteLang } from "./siteLang";
 import { pageTitle, SITE_TEXT } from "./siteText";
 import { gamesText } from "./gamesText";
 import { topBarPlay } from "./yourGames";
+import { PixelText } from "./PixelText";
 import { Analytics } from "@vercel/analytics/react";
 
 function copyBuffer(u: Uint8Array): ArrayBuffer {
@@ -328,6 +329,8 @@ export function App() {
           <Link to="home" className="brand" onClick={closeMenu}>
             <img src="/favicon.svg" alt="" width={28} height={28} />
             <span>BUBU</span>
+            {/* (its Chinese name beside it, in the device's pixel type) */}
+            <PixelText className="brand-gloss" text="步步" />
           </Link>
           <nav className={menuOpen ? "site-nav open" : "site-nav"} id="site-nav" aria-label={t.navLabel}>
             {PAGES.filter((p) => p.page !== "home" && !p.parent).map((p) => (

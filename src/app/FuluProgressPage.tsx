@@ -25,6 +25,8 @@ import {
 import { REPO_URL } from "./links";
 import { Link } from "./router";
 import { useSiteLang, type SiteLang } from "./siteLang";
+import { SecHead } from "./Entry";
+import { PixelText } from "./PixelText";
 
 const DOCS = {
   games: `${REPO_URL}/blob/main/docs/fulu-games.md`,
@@ -335,13 +337,14 @@ function SplitBar({ title, parts, total }: { title: string; parts: [number, stri
   );
 }
 
-function Section({ id, title, children, lead }: { id: string; title: string; lead?: ReactNode; children: ReactNode }) {
+function Section({ id, title, children, lead }: { id: keyof (typeof TEXT)["en"]["sections"]; title: string; lead?: ReactNode; children: ReactNode }) {
+  // (the gloss: the section's name in the other language)
+  const other = TEXT[useSiteLang() === "zh" ? "en" : "zh"].sections[id];
   return (
     <section className="h-section fp-section" id={id} aria-labelledby={`${id}-h`}>
-      <header className="h-sec-head">
-        <h2 id={`${id}-h`}>{title}</h2>
-        {lead && <p>{lead}</p>}
-      </header>
+      <SecHead id={`${id}-h`} title={title} gloss={other}>
+        {lead}
+      </SecHead>
       {children}
     </section>
   );
@@ -393,7 +396,10 @@ export function FuluProgressPage() {
       <FuluTabs lang={lang} />
       <header className="f-head fp-head">
         <p className="h-kicker">{t.kicker}</p>
-        <h1 className="i-title">{t.title}</h1>
+        <div className="entry entry-title">
+          <h1 className="i-title">{t.title}</h1>
+          <PixelText className="gloss" text={TEXT[lang === "zh" ? "en" : "zh"].title.toUpperCase()} />
+        </div>
         <p className="f-lead">{t.lead}</p>
       </header>
 

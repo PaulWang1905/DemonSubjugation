@@ -6,6 +6,10 @@ import { GitHubMark, REPO_URL } from "./links";
 import { Link } from "./router";
 import { useSiteLang } from "./siteLang";
 import { SITE_TEXT } from "./siteText";
+import { GAMES_TEXT } from "./gamesText";
+import { SecHead } from "./Entry";
+import { PixelText } from "./PixelText";
+import { Cart } from "./Tile";
 
 type PlayDemo = (which?: "bell" | "lantern") => void;
 
@@ -39,6 +43,8 @@ export function HomePage({ onPlayDemo, onOpenGames, busy }: { onPlayDemo: PlayDe
   const hidePreview = useCallback(() => setPreview(false), []);
   const lang = useSiteLang();
   const t = SITE_TEXT[lang];
+  // (the other language's words: the glosses beside the headings)
+  const o = SITE_TEXT[lang === "zh" ? "en" : "zh"];
   const hero = useRef<HTMLElement>(null);
   const monitor = useRef<HTMLElement>(null);
 
@@ -144,10 +150,11 @@ export function HomePage({ onPlayDemo, onOpenGames, busy }: { onPlayDemo: PlayDe
     { key: "lantern" as const, art: "LANTERN PATH", name: "Lantern Path", meta: t.lanternMeta, text: t.lanternText },
   ];
   const does = [
-    { to: "games" as const, title: t.doPlay.title, text: <>{t.doPlay.text}</>, link: t.doPlay.link },
+    { to: "games" as const, title: t.doPlay.title, gloss: o.doPlay.title, text: <>{t.doPlay.text}</>, link: t.doPlay.link },
     {
       to: "editor" as const,
       title: t.doMake.title,
+      gloss: o.doMake.title,
       text: (
         <>
           {t.doMake.text[0]}
@@ -157,8 +164,8 @@ export function HomePage({ onPlayDemo, onOpenGames, busy }: { onPlayDemo: PlayDe
       ),
       link: t.doMake.link,
     },
-    { to: "fulu" as const, title: t.do4988.title, text: <>{t.do4988.text}</>, link: t.do4988.link },
-    { to: "about" as const, title: t.doPrivate.title, text: <>{t.doPrivate.text}</>, link: t.doPrivate.link },
+    { to: "fulu" as const, title: t.do4988.title, gloss: o.do4988.title, text: <>{t.do4988.text}</>, link: t.do4988.link },
+    { to: "about" as const, title: t.doPrivate.title, gloss: o.doPrivate.title, text: <>{t.doPrivate.text}</>, link: t.doPrivate.link },
   ];
   const noArrow = (s: string) => s.replace(/^▶\s*/, "").replace(/\s*→$/, "");
   return (
@@ -202,6 +209,10 @@ export function HomePage({ onPlayDemo, onOpenGames, busy }: { onPlayDemo: PlayDe
               </div>
               <div className="h-monitor-screen">
                 <AttractScreen onError={hidePreview} />
+              </div>
+              <div className="h-monitor-foot" aria-hidden="true">
+                <span>{t.monitor.size}</span>
+                <span className="h-grille" />
               </div>
               {/* the game playing itself: a click plays it */}
               <button type="button" className="h-monitor-play" onClick={() => onPlayDemo("lantern")} aria-label={t.monitor.playLabel} title={t.monitor.playLabel} />
@@ -250,6 +261,10 @@ export function HomePage({ onPlayDemo, onOpenGames, busy }: { onPlayDemo: PlayDe
           </p>
         </div>
         <div className="h-upload-zone">
+          <div className="h-slot" aria-hidden="true">
+            <span className="h-slot-mouth" />
+            <span className="h-slot-label">.LIB · .GAM</span>
+          </div>
           <button className="h-btn h-btn-dark" onClick={choose} disabled={busy}>
             {busy ? t.upload.busy : t.upload.button}
             <span className="h-arrow" aria-hidden="true">
@@ -264,6 +279,7 @@ export function HomePage({ onPlayDemo, onOpenGames, busy }: { onPlayDemo: PlayDe
       <section className="h-show">
         <header className="h-show-head">
           <h2>{t.betterTitle}</h2>
+          <PixelText className="gloss px-print" text={o.betterTitle.replace(/[.。]$/u, "").toUpperCase()} />
           <p>{t.betterSub}</p>
         </header>
         <div className="h-show-body">
@@ -303,15 +319,16 @@ export function HomePage({ onPlayDemo, onOpenGames, busy }: { onPlayDemo: PlayDe
       </section>
 
       <section className="h-section">
-        <header className="h-sec-head">
-          <h2>{t.doTitle}</h2>
-        </header>
-        <div className="h-rows">
+        <SecHead title={t.doTitle} gloss={o.doTitle} />
+        <div className="h-index">
           {does.map((d, i) => (
-            <Link key={d.to} to={d.to} className="h-row">
+            <Link key={d.to} to={d.to} className="h-entry">
               <span className="h-row-no">{String(i + 1).padStart(2, "0")}</span>
-              <span className="h-row-title">{d.title}</span>
-              <span className="h-row-text">{d.text}</span>
+              <span className="h-entry-word">
+                <span className="h-entry-title">{d.title}</span>
+                <PixelText className="h-entry-gloss" text={d.gloss.toUpperCase()} />
+              </span>
+              <span className="h-entry-text">{d.text}</span>
               <span className="h-row-link">
                 {noArrow(d.link)}
                 <Arrow />
@@ -322,16 +339,14 @@ export function HomePage({ onPlayDemo, onOpenGames, busy }: { onPlayDemo: PlayDe
       </section>
 
       <section className="h-section">
-        <header className="h-sec-head">
-          <h2>{t.startTitle}</h2>
-          <p>{t.startSub}</p>
-        </header>
+        <SecHead title={t.startTitle} gloss={o.startTitle}>
+          {t.startSub}
+        </SecHead>
         <div className="h-games">
           {games.map((g, i) => (
             <article key={g.key} className="h-game">
               <button className="h-game-art" onClick={() => onPlayDemo(g.key)} aria-label={`${noArrow(t.play)} ${g.name}`}>
-                <span className="h-game-no">{String(i + 1).padStart(2, "0")}</span>
-                <span className="h-game-logo">{g.art}</span>
+                <Cart no={i + 1} tab={GAMES_TEXT[lang].tab.demo} label={g.art} wrap={16} />
               </button>
               <div className="h-game-body">
                 <p className="h-meta">{g.meta}</p>
@@ -351,36 +366,50 @@ export function HomePage({ onPlayDemo, onOpenGames, busy }: { onPlayDemo: PlayDe
   );
 }
 
+/** The dictionary's empty result, on its little screen: the code, and "no such word". */
+function NoEntryScreen({ code, line }: { code: string; line: string }) {
+  return (
+    <div className="nf-device" aria-hidden="true">
+      <div className="nf-screen lcd">
+        <PixelText className="nf-code" text={code} />
+        <PixelText className="nf-line" text={line} />
+        <span className="nf-cursor" />
+      </div>
+    </div>
+  );
+}
+
 /** Shown for an address the site does not have. */
 export function NotFoundPage({ onPlayDemo }: { onPlayDemo: PlayDemo }) {
   const t = SITE_TEXT[useSiteLang()].notFound;
   return (
     <div className="library page">
       <section className="not-found">
-        <div className="not-found-screen" aria-hidden="true">
-          <span className="nf-code">404</span>
-          <span className="nf-line">THE PATH ENDS HERE</span>
+        <NoEntryScreen code="404" line={t.screen} />
+        <div className="nf-body">
+          <p className="h-kicker">{t.eyebrow}</p>
+          <h1>{t.title}</h1>
+          <p className="lead">
+            {t.text[0]}
+            <code>{location.pathname}</code>
+            {t.text[1]}
+          </p>
+          <div className="cta">
+            <Link to="home" className="h-btn h-btn-dark">
+              {t.home}
+              <Arrow />
+            </Link>
+            <Link to="games" className="h-btn f-btn-line">
+              {t.games}
+              <Arrow />
+            </Link>
+          </div>
+          <p className="fine">
+            <button className="link" onClick={() => onPlayDemo("bell")}>
+              {t.play}
+            </button>
+          </p>
         </div>
-        <p className="eyebrow">{t.eyebrow}</p>
-        <h1>{t.title}</h1>
-        <p className="lead">
-          {t.text[0]}
-          <code>{location.pathname}</code>
-          {t.text[1]}
-        </p>
-        <div className="cta">
-          <Link to="home" className="button big">
-            {t.home}
-          </Link>
-          <Link to="games" className="button big ghost">
-            {t.games}
-          </Link>
-        </div>
-        <p className="fine">
-          <button className="link" onClick={() => onPlayDemo("bell")}>
-            {t.play}
-          </button>
-        </p>
       </section>
     </div>
   );
@@ -392,54 +421,81 @@ export function GameMissingPage({ onPlayDemo }: { onPlayDemo: PlayDemo }) {
   return (
     <div className="library page">
       <section className="not-found">
-        <div className="not-found-screen" aria-hidden="true">
-          <span className="nf-code">?</span>
-          <span className="nf-line">NO SUCH GAME HERE</span>
+        <NoEntryScreen code="?" line={t.screen} />
+        <div className="nf-body">
+          <p className="h-kicker">{t.eyebrow}</p>
+          <h1>{t.title}</h1>
+          <p className="lead">{t.text}</p>
+          <div className="cta">
+            <Link to="games" className="h-btn h-btn-dark">
+              {t.games}
+              <Arrow />
+            </Link>
+          </div>
+          <p className="fine">
+            <button className="link" onClick={() => onPlayDemo("bell")}>
+              {t.play}
+            </button>
+          </p>
         </div>
-        <p className="eyebrow">{t.eyebrow}</p>
-        <h1>{t.title}</h1>
-        <p className="lead">{t.text}</p>
-        <div className="cta">
-          <Link to="games" className="button big">
-            {t.games}
-          </Link>
-        </div>
-        <p className="fine">
-          <button className="link" onClick={() => onPlayDemo("bell")}>
-            {t.play}
-          </button>
-        </p>
       </section>
     </div>
   );
 }
 
 export function SiteFooter({ onPlayDemo }: { onPlayDemo: PlayDemo }) {
-  const t = SITE_TEXT[useSiteLang()];
+  const lang = useSiteLang();
+  const t = SITE_TEXT[lang];
+  const nav = (p: "games" | "guide" | "fulu" | "about" | "editor") => (
+    <Link to={p} className="link">
+      {t.nav[p]}
+    </Link>
+  );
   return (
     <footer className="site-footer">
-      <div className="footer-brand">
-        <img src="/favicon.svg" alt="" width={24} height={24} />
-        <strong>BUBU</strong>
-        <span className="muted">{t.footerTagline}</span>
+      <div className="footer-top">
+        <div className="footer-brand">
+          <p className="footer-name">
+            <img src="/favicon.svg" alt="" width={24} height={24} />
+            <strong>BUBU</strong>
+          </p>
+          {/* the name in both languages, side by side, as a dictionary gives it */}
+          <p className="footer-names">
+            <span lang="en">BUBU's Unofficial BBK Universe</span>
+            <span lang="zh-CN">步步的步步高游戏世界</span>
+          </p>
+          <p className="muted">{t.footerTagline}</p>
+        </div>
+        <nav className="footer-links" aria-label={t.footerLabel}>
+          <div>
+            <h2>{t.footerCols.play}</h2>
+            <button className="link" onClick={() => onPlayDemo("bell")}>
+              {t.footerPlay}
+            </button>
+            {nav("games")}
+          </div>
+          <div>
+            <h2>{t.footerCols.learn}</h2>
+            {nav("guide")}
+            {nav("fulu")}
+            {nav("about")}
+          </div>
+          <div>
+            <h2>{t.footerCols.make}</h2>
+            {nav("editor")}
+          </div>
+          <div>
+            <h2>{t.footerCols.project}</h2>
+            <a className="link" href={REPO_URL} target="_blank" rel="noreferrer">
+              <GitHubMark /> {t.footerSource}
+            </a>
+            <a className="link" href={`${REPO_URL}/issues`} target="_blank" rel="noreferrer">
+              {t.footerIssue}
+            </a>
+          </div>
+        </nav>
       </div>
-      <nav className="footer-links" aria-label={t.footerLabel}>
-        <button className="link" onClick={() => onPlayDemo("bell")}>
-          {t.footerPlay}
-        </button>
-        {(["games", "guide", "fulu", "about", "editor"] as const).map((p) => (
-          <Link key={p} to={p} className="link">
-            {t.nav[p]}
-          </Link>
-        ))}
-        <a className="link" href={REPO_URL} target="_blank" rel="noreferrer">
-          <GitHubMark /> {t.footerSource}
-        </a>
-        <a className="link" href={`${REPO_URL}/issues`} target="_blank" rel="noreferrer">
-          {t.footerIssue}
-        </a>
-      </nav>
-      <p className="muted small">
+      <p className="muted small footer-credit">
         {t.footerCredit[0]}
         <a href="https://gitee.com/bgwp/fmj.kt" target="_blank" rel="noreferrer">
           fmj.kt

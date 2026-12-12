@@ -15,6 +15,10 @@
      .chip                       a small toggle or filter (aria-pressed / .on)
      .badge                      a small mono label
      .card                       a panel with a hairline frame
+     .lcd                        the 4988's screen: green-grey glass, cell grid, dark pixels
+     .cart                       a game file as a cartridge: plastic body, file tab, LCD label
+     .px  (PixelText.tsx)        text in the device's 16-px bitmap font, at whole-pixel scales (--px)
+     .gloss                      a heading's word in the other language, in pixel type
      dialog, .menu               floating surfaces
      input, select, textarea     one height, one frame, one focus ring
    A chosen toggle (aria-pressed / aria-checked / aria-selected = true, or
@@ -55,6 +59,15 @@
   --h-lcd-deep: #a7ba82;
   --lcd: var(--h-lcd);
   --lcd-ink: var(--h-ink);
+  /* the device's world: the 4988's unlit glass and a lit pixel; a game
+     cartridge's plastic; and, for Fulu's talisman only (decoration, never
+     text), its yellow paper and cinnabar ink */
+  --lcd-glass: #a7ba82;
+  --lcd-pixel: #1e2c20;
+  --cart: #272b23;
+  --cart-edge: #3b4035;
+  --talisman: #ead27c;
+  --seal: #b8352a;
 
   /* type */
   --h-mono: "Geist Mono Variable", ui-monospace, "SF Mono", Menlo, monospace;
@@ -67,6 +80,10 @@
   --fs-md: 14px;
   --fs-base: 15px;
   --fs-lg: 17px;
+  /* display: a page's title, a section's headword */
+  --fs-title: clamp(52px, 8.4vw, 128px);
+  --fs-head: clamp(30px, 3.6vw, 54px);
+  --track-tight: -0.045em;
 
   /* shape and size */
   --radius: 0px; /* controls, cards, dialogs, menus: square, as the home page */
@@ -93,17 +110,23 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #14161a;
-    --panel: #1c1f24;
-    --ink: #e8e6e1;
-    --muted: #9aa0aa;
-    --line: #30343b;
-    --line-strong: #4a4f58;
-    --accent: #7fae6e;
+    --bg: #121410;
+    --panel: #1b1e18;
+    --ink: #e8e7df;
+    --muted: #9ea394;
+    --line: #2c3029;
+    --line-strong: #474c42;
+    --accent: #86b46f;
     --accent-ink: #10130f;
     --danger: #e0786c;
     --danger-ink: #10130f;
     --warn: #e0a060;
+    --lcd-glass: #92a672;
+    --lcd-pixel: #131b12;
+    --cart: #2a2f25;
+    --cart-edge: #454b3d;
+    --talisman: #cdb257;
+    --seal: #c4473a;
     --bezel: #0d0e11;
     --bezel-edge: #24272d;
     --key: #2a2e35;
@@ -119,17 +142,23 @@
 }
 
 :root[data-theme="dark"] {
-  --bg: #14161a;
-  --panel: #1c1f24;
-  --ink: #e8e6e1;
-  --muted: #9aa0aa;
-  --line: #30343b;
-  --line-strong: #4a4f58;
-  --accent: #7fae6e;
+  --bg: #121410;
+  --panel: #1b1e18;
+  --ink: #e8e7df;
+  --muted: #9ea394;
+  --line: #2c3029;
+  --line-strong: #474c42;
+  --accent: #86b46f;
   --accent-ink: #10130f;
   --danger: #e0786c;
   --danger-ink: #10130f;
   --warn: #e0a060;
+  --lcd-glass: #92a672;
+  --lcd-pixel: #131b12;
+  --cart: #2a2f25;
+  --cart-edge: #454b3d;
+  --talisman: #cdb257;
+  --seal: #c4473a;
   --bezel: #0d0e11;
   --bezel-edge: #24272d;
   --key: #2a2e35;
@@ -536,4 +565,132 @@ input[type="search"]::-webkit-search-cancel-button {
   .chip {
     min-height: var(--touch);
   }
+}
+
+/* ---------- the device's world ---------- */
+
+/* pixel type (PixelText.tsx): its box is its pixels times --px, a whole number */
+.px {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: calc(var(--pw) * var(--px, 1) * 1px);
+  height: calc(var(--ph) * var(--px, 1) * 1px);
+  vertical-align: middle;
+}
+.px-ink {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* (before the font has come: the plain string, in the box it will fill) */
+.px-text {
+  display: block;
+  overflow: hidden;
+  font: 400 calc(var(--px, 1) * 13px) / calc(var(--px, 1) * 18px) var(--h-pixel);
+  white-space: pre;
+}
+.px-on .px-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* printed in, cell by cell, as it scrolls into view (once the font is there) */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .px-print .px-ink {
+      animation: px-print linear both;
+      animation-timing-function: steps(10, end);
+      animation-timeline: view();
+      animation-range: entry 20% entry 90%;
+    }
+  }
+}
+@keyframes px-print {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* a heading's word in the other language */
+.gloss {
+  --px: 2;
+  color: var(--muted);
+}
+@media (max-width: 760px) {
+  .gloss {
+    --px: 1;
+  }
+}
+
+/* the 4988's screen: unlit glass with a faint cell grid, dark pixels */
+.lcd {
+  position: relative;
+  color: var(--lcd-pixel);
+  background-color: var(--lcd-glass);
+  background-image:
+    linear-gradient(to right, rgb(30 44 32 / 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(30 44 32 / 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.08), transparent 40%, rgb(30 44 32 / 0.12));
+  background-size: 4px 4px, 4px 4px, 100% 100%;
+  box-shadow:
+    inset 0 0 0 1px rgb(30 44 32 / 0.3),
+    inset 0 3px 8px rgb(30 44 32 / 0.22);
+}
+
+/* a game file as a cartridge: dark plastic with its top right corner cut,
+   its number and file type stamped on top, the name on an LCD label, and
+   the contacts along its bottom edge */
+.cart {
+  --notch: 20px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px 22px;
+  color: color-mix(in srgb, var(--h-paper) 72%, transparent);
+  background:
+    linear-gradient(to bottom, rgb(255 255 255 / 0.05), transparent 30%),
+    var(--cart);
+  clip-path: polygon(0 0, calc(100% - var(--notch)) 0, 100% var(--notch), 100% 100%, 0 100%);
+}
+.cart::after {
+  content: "";
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  bottom: 0;
+  height: 9px;
+  background: repeating-linear-gradient(to right, var(--cart-edge) 0 6px, transparent 6px 10px);
+}
+.cart-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding-right: calc(var(--notch) - 6px);
+  font: 500 11px/1.4 var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.cart-tab {
+  padding: 0 6px;
+  border: 1px solid currentColor;
+}
+.cart-label {
+  --px: 2;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 0;
+  padding: 12px;
+  overflow: hidden;
+  text-align: center;
 }
