@@ -2994,6 +2994,13 @@ html:lang(zh-CN) .nf-body h1 {
     transform-origin: 0 0;
     will-change: transform;
   }
+  /* (a short window gets a smaller title, so the monitor above it keeps a good size) */
+  .h-hero .h-title {
+    font-size: clamp(38px, min(5vw, 8vh), 84px);
+  }
+  html:lang(zh-CN) .h-hero .h-title {
+    font-size: clamp(36px, min(4.8vw, 7.6vh), 84px);
+  }
   .h-scroll-hint {
     display: block;
     position: absolute;

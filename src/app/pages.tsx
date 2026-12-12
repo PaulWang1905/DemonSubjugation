@@ -83,6 +83,7 @@ export function HomePage({ onPlayDemo, onOpenGames, busy }: { onPlayDemo: PlayDe
       if (!mq.matches) {
         el.style.removeProperty("--p");
         mon.style.transform = "";
+        mon.style.width = "";
         el.classList.toggle("h-reveal", !still.matches);
         return;
       }
@@ -95,6 +96,20 @@ export function HomePage({ onPlayDemo, onOpenGames, busy }: { onPlayDemo: PlayDe
       // from the window-filling size (q = 1) to the monitor's place in the grid (q = 0)
       const stage = mon.offsetParent as HTMLElement | null;
       if (!stage) return;
+      // The monitor's end size: as wide as the height left over once the title, the
+      // lead and the buttons have their room (they differ by language and window),
+      // so the end state always fits the stage and nothing spills past the hero.
+      const screen = mon.querySelector(".h-monitor-screen") as HTMLElement | null;
+      if (copy instanceof HTMLElement && screen && screen.offsetWidth > 0) {
+        const gap = parseFloat(getComputedStyle(stage).rowGap) || 0;
+        const margin = 28; // (above the monitor and below the buttons)
+        const ratio = screen.offsetHeight / screen.offsetWidth;
+        const chromeH = mon.offsetHeight - screen.offsetHeight;
+        const chromeW = mon.offsetWidth - screen.offsetWidth;
+        const room = stage.clientHeight - copy.offsetHeight - gap - 2 * margin - chromeH;
+        const want = Math.max(240, Math.min(1040, stage.clientWidth, room / ratio + chromeW));
+        if (Math.abs(mon.offsetWidth - want) > 1) mon.style.width = `${Math.round(want)}px`;
+      }
       const w = mon.offsetWidth;
       const h = mon.offsetHeight;
       // (room above, and below for the scroll hint)
