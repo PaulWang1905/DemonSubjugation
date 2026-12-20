@@ -4,13 +4,13 @@
 // theirs in InfoPages.tsx, the Games page in gamesText.ts, the Fulu pages in
 // FuluPage.tsx and FuluProgressPage.tsx; the editor is still English only.)
 import type { SiteLang } from "./siteLang";
-import { fuluSummary } from "./fuluGames";
+import { FULU_SUMMARY } from "./fuluSummary";
 import { mapTiles, SPEEDS } from "./playerOptions";
 
 const TOP_SPEED = Math.max(...SPEEDS);
 
 // How many of the 4988 game collection's programs run on Fulu (from its progress list).
-const FULU = fuluSummary();
+const FULU = FULU_SUMMARY;
 const FULU_RUN = FULU.plays + FULU.ends;
 const FULU_ALL = FULU_RUN === FULU.total;
 
@@ -117,6 +117,20 @@ const en = {
     screen: "NO GAME",
     games: "Go to your games",
     play: "Or play The Silent Bell →",
+  },
+  /** A part of the site (BBK Maker, a player, a page) loading, and one that could not be loaded (parts.tsx). */
+  part: {
+    loading: "Loading…",
+    step: "Fetching this part of the site",
+    progress: "Loading",
+  },
+  partFailed: {
+    eyebrow: "Could not load",
+    title: "This part of BUBU didn't load",
+    text: "The connection may have dropped, or the site was updated since this page was opened. Reload the page to try again.",
+    screen: "NO SIGNAL",
+    reload: "Reload",
+    home: "Go to the home page",
   },
   smallScreen: {
     title: "BBK Maker works best on a computer",
@@ -248,6 +262,19 @@ const zh: SiteText = {
     screen: "查无此游戏",
     games: "前往你的游戏",
     play: "或者玩 The Silent Bell →",
+  },
+  part: {
+    loading: "正在加载…",
+    step: "正在获取网站的这一部分",
+    progress: "加载进度",
+  },
+  partFailed: {
+    eyebrow: "加载失败",
+    title: "BUBU 的这一部分没能加载",
+    text: "可能是网络断了，也可能是打开这个页面之后网站更新了。重新加载页面再试一次。",
+    screen: "无信号",
+    reload: "重新加载",
+    home: "回到首页",
   },
   smallScreen: {
     title: "BBK Maker 在电脑上最好用",

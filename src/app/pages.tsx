@@ -1,7 +1,6 @@
 // The site's pages besides Games and the editor: Home, Guide and About,
 // and the footer they share.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AttractScreen } from "./AttractScreen";
 import { GitHubMark, REPO_URL } from "./links";
 import { Link } from "./router";
 import { useSiteLang } from "./siteLang";
@@ -10,6 +9,7 @@ import { GAMES_TEXT } from "./gamesText";
 import { SecHead } from "./Entry";
 import { PixelText } from "./PixelText";
 import { Cart } from "./Tile";
+import { whenIdle } from "./idle";
 
 type PlayDemo = (which?: "bell" | "lantern") => void;
 
@@ -32,6 +32,64 @@ function scrollProgress(el: HTMLElement, top: number): number {
 
 /** The scroll-driven hero runs on big enough screens, unless motion is reduced. */
 const SCROLL_HERO = "(min-width: 1000px) and (min-height: 620px) and (prefers-reduced-motion: no-preference)";
+
+/**
+ * The engine's first frame (its boot screen, "FMJ REACT / BBK RPG ENGINE",
+ * in the LCD palette): the monitor shows it while the demo's engine loads,
+ * and the demo's own first frame draws the same over it. (160 x 96, from the
+ * running demo's canvas.)
+ */
+const DEMO_STILL =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAABgAQMAAACg6evaAAAABlBMVEWnuoIeLCCovjOAAAAAl0lEQVR42mNgGAWjgDjAeACLIJMCgglnMRtgEfzvgJBHsNhuYAoyfP+A13YkM7E5ifnBoA5FKC2XZX37aKgHqqTADaeAKQJo3uS5wOiTgO73L4/+f1mAESD/Hc79bxggjz1XsTzO73lXH0VwygpVDY4szhWoKg0sT/NFncxDCZApIo0P/jv9v38D1UxVdgwzR8EoGAXEAQCTMSmh2awlJAAAAABJRU5ErkJggg==";
+
+/**
+ * The live demo on the home page's monitor. Its engine is a part of the site
+ * of its own: the page is shown first, with the engine's first frame on the
+ * screen, and the engine is loaded once the page is idle and the monitor is
+ * in view, then plays on the same canvas (nothing moves).
+ */
+function HomeDemo({ onError }: { onError: () => void }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = canvas.current;
+    if (!c) return;
+    let alive = true;
+    let stop = () => {};
+    let cancelIdle = () => {};
+    let seen = false;
+    let idle = false;
+    const start = () => {
+      if (!seen || !idle) return;
+      io.disconnect();
+      import("./AttractScreen").then(
+        (m) => {
+          if (alive) stop = m.runAttract(c, onError);
+        },
+        () => {}, // (not loaded: the still frame stays)
+      );
+    };
+    const io = new IntersectionObserver(([e]) => {
+      seen ||= e.isIntersecting;
+      start();
+    });
+    io.observe(c);
+    // (after the page's first paint)
+    const raf = requestAnimationFrame(() => {
+      cancelIdle = whenIdle(() => {
+        idle = true;
+        start();
+      }, 1500);
+    });
+    return () => {
+      alive = false;
+      cancelAnimationFrame(raf);
+      cancelIdle();
+      io.disconnect();
+      stop();
+    };
+  }, [onError]);
+  return <canvas ref={canvas} aria-label="The Lantern Path demo playing itself" style={{ background: `url(${DEMO_STILL}) center / 100% 100%` }} />;
+}
 
 
 export function HomePage({ onPlayDemo, onOpenGames, busy }: { onPlayDemo: PlayDemo; onOpenGames: (files: File[]) => void; busy: boolean }) {
@@ -207,7 +265,7 @@ export function HomePage({ onPlayDemo, onOpenGames, busy }: { onPlayDemo: PlayDe
                   ↑
                 </span>
               </button>
-              <button className="h-link" onClick={() => onPlayDemo("bell")}>
+              <button className="h-link" onClick={() => onPlayDemo("bell")} data-prefetch="player demos">
                 {t.tryBell}
                 <span className="h-arrow" aria-hidden="true">
                   ›
@@ -223,14 +281,14 @@ export function HomePage({ onPlayDemo, onOpenGames, busy }: { onPlayDemo: PlayDe
                 <span className="h-monitor-go">{t.monitor.play}</span>
               </div>
               <div className="h-monitor-screen">
-                <AttractScreen onError={hidePreview} />
+                <HomeDemo onError={hidePreview} />
               </div>
               <div className="h-monitor-foot" aria-hidden="true">
                 <span>{t.monitor.size}</span>
                 <span className="h-grille" />
               </div>
               {/* the game playing itself: a click plays it */}
-              <button type="button" className="h-monitor-play" onClick={() => onPlayDemo("lantern")} aria-label={t.monitor.playLabel} title={t.monitor.playLabel} />
+              <button type="button" className="h-monitor-play" onClick={() => onPlayDemo("lantern")} aria-label={t.monitor.playLabel} title={t.monitor.playLabel} data-prefetch="player demos" />
             </figure>
           )}
           <span className="h-scroll-hint" aria-hidden="true">
@@ -360,14 +418,14 @@ export function HomePage({ onPlayDemo, onOpenGames, busy }: { onPlayDemo: PlayDe
         <div className="h-games">
           {games.map((g, i) => (
             <article key={g.key} className="h-game">
-              <button className="h-game-art" onClick={() => onPlayDemo(g.key)} aria-label={`${noArrow(t.play)} ${g.name}`}>
+              <button className="h-game-art" onClick={() => onPlayDemo(g.key)} aria-label={`${noArrow(t.play)} ${g.name}`} data-prefetch="player demos">
                 <Cart no={i + 1} tab={GAMES_TEXT[lang].tab.demo} label={g.art} wrap={16} />
               </button>
               <div className="h-game-body">
                 <p className="h-meta">{g.meta}</p>
                 <h3>{g.name}</h3>
                 <p>{g.text}</p>
-                <button className="h-btn h-btn-dark" onClick={() => onPlayDemo(g.key)}>
+                <button className="h-btn h-btn-dark" onClick={() => onPlayDemo(g.key)} data-prefetch="player demos">
                   {noArrow(t.play)}
                   <Arrow />
                 </button>
@@ -377,6 +435,33 @@ export function HomePage({ onPlayDemo, onOpenGames, busy }: { onPlayDemo: PlayDe
         </div>
       </section>
 
+    </div>
+  );
+}
+
+/** A part of the site that could not be loaded (offline, or the site was updated): say so, and offer a reload. */
+export function PartFailedPage() {
+  const t = SITE_TEXT[useSiteLang()].partFailed;
+  return (
+    <div className="library page">
+      <section className="not-found" role="alert">
+        <NoEntryScreen code="!" line={t.screen} />
+        <div className="nf-body">
+          <p className="h-kicker">{t.eyebrow}</p>
+          <h1>{t.title}</h1>
+          <p className="lead">{t.text}</p>
+          <div className="cta">
+            <button className="h-btn h-btn-dark" onClick={() => location.reload()}>
+              {t.reload}
+              <Arrow />
+            </button>
+            <Link to="home" className="h-btn f-btn-line">
+              {t.home}
+              <Arrow />
+            </Link>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }
@@ -420,7 +505,7 @@ export function NotFoundPage({ onPlayDemo }: { onPlayDemo: PlayDemo }) {
             </Link>
           </div>
           <p className="fine">
-            <button className="link" onClick={() => onPlayDemo("bell")}>
+            <button className="link" onClick={() => onPlayDemo("bell")} data-prefetch="player demos">
               {t.play}
             </button>
           </p>
@@ -448,7 +533,7 @@ export function GameMissingPage({ onPlayDemo }: { onPlayDemo: PlayDemo }) {
             </Link>
           </div>
           <p className="fine">
-            <button className="link" onClick={() => onPlayDemo("bell")}>
+            <button className="link" onClick={() => onPlayDemo("bell")} data-prefetch="player demos">
               {t.play}
             </button>
           </p>
@@ -484,7 +569,7 @@ export function SiteFooter({ onPlayDemo }: { onPlayDemo: PlayDemo }) {
         <nav className="footer-links" aria-label={t.footerLabel}>
           <div>
             <h2>{t.footerCols.play}</h2>
-            <button className="link" onClick={() => onPlayDemo("bell")}>
+            <button className="link" onClick={() => onPlayDemo("bell")} data-prefetch="player demos">
               {t.footerPlay}
             </button>
             {nav("games")}

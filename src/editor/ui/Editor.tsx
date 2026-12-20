@@ -964,7 +964,7 @@ export function Editor({ onPlaytest, project, onProject, onProjectName }: Props)
         <button className="ghost" onClick={() => guarded("export")} title="Download the game as a .gam or a .lib">
           Export…
         </button>
-        <button onClick={playtest} title="Check and run this project (Ctrl+Enter)">
+        <button onClick={playtest} title="Check and run this project (Ctrl+Enter)" data-prefetch="player">
           ▶ Playtest
         </button>
         <button className="ghost help-btn" onClick={() => setHelp(true)} title="Getting started and keyboard shortcuts (?)" aria-label="Help">

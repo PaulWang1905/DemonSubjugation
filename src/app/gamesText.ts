@@ -2,11 +2,11 @@
 // locked game card, adding games from a link, and the messages from adding
 // files.
 import { currentSiteLang, type SiteLang } from "./siteLang";
-import { fuluSummary } from "./fuluGames";
+import { FULU_SUMMARY } from "./fuluSummary";
 import { ALL_REGIONS } from "../bbk/firmware";
 
 // Fulu's numbers, from its progress list: the programs of the collection that run on it.
-const FULU = fuluSummary();
+const FULU = FULU_SUMMARY;
 const FULU_RUN = FULU.plays + FULU.ends;
 const FULU_ALL = FULU_RUN === FULU.total;
 

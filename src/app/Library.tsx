@@ -140,7 +140,7 @@ export function Library({ games, fonts, persistent, busy, messages, failed, firm
                   </a>
                 </p>
               )}
-              <Play t={t} onClick={() => onPlay(g, engine)} />
+              <Play t={t} onClick={() => onPlay(g, engine)} parts={engine === "react" ? "player" : "device"} />
               <button className="g-remove" onClick={() => onDelete(g)}>
                 {t.remove}
               </button>
@@ -245,16 +245,16 @@ export function Library({ games, fonts, persistent, busy, messages, failed, firm
         <ul className="g-grid">
           <Tile no={++no} art="THE SILENT BELL" tab={t.tab.demo} meta={t.bellMeta} title="The Silent Bell">
             <p className="g-desc">{t.bellDesc}</p>
-            <Play t={t} onClick={() => onPlayDemo("bell")} />
+            <Play t={t} onClick={() => onPlayDemo("bell")} parts="player demos" />
           </Tile>
           <Tile no={++no} art="LANTERN PATH" tab={t.tab.demo} meta={t.lanternMeta} title="Lantern Path">
             <p className="g-desc">{t.lanternDesc}</p>
-            <Play t={t} onClick={() => onPlayDemo("lantern")} />
+            <Play t={t} onClick={() => onPlayDemo("lantern")} parts="player demos" />
           </Tile>
           {firmware.ready && (
             <Tile no={++no} art="LONGMAN 4988" tab={t.tab.device} meta={t.device.meta} title={t.device.name}>
               <p className="g-desc">{t.device.desc}</p>
-              <Play t={t} label={t.device.turnOn} onClick={onTurnOn} />
+              <Play t={t} label={t.device.turnOn} onClick={onTurnOn} parts="device" />
             </Tile>
           )}
           {locked.map((l) => (
@@ -315,9 +315,10 @@ export function Library({ games, fonts, persistent, busy, messages, failed, firm
   );
 }
 
-function Play({ t, label, onClick }: { t: GamesText; label?: string; onClick: () => void }) {
+/** A Play button; `parts`: the parts of the site it opens, fetched ahead when it is pointed at (parts.tsx). */
+function Play({ t, label, onClick, parts }: { t: GamesText; label?: string; onClick: () => void; parts: string }) {
   return (
-    <button className="h-btn h-btn-dark g-play" onClick={onClick}>
+    <button className="h-btn h-btn-dark g-play" onClick={onClick} data-prefetch={parts}>
       {label ?? t.play}
       <Arrow />
     </button>
@@ -338,7 +339,7 @@ function LastPlayed({ game: g, engine, t, lang, onPlay }: { game: StoredGame; en
         </h2>
         <p className="h-meta">{[t.last.on(t.engines[engine].name), g.playedAt ? t.played(added(g.playedAt, lang)) : added(g.addedAt, lang)].filter(Boolean).join(" · ")}</p>
         <p className="g-desc">{resumes ? t.last.resumeNote : t.last.saveNote}</p>
-        <button className="h-btn h-btn-dark g-play g-continue-play" onClick={() => onPlay(g, engine)}>
+        <button className="h-btn h-btn-dark g-play g-continue-play" onClick={() => onPlay(g, engine)} data-prefetch={engine === "react" ? "player" : "device"}>
           {resumes ? t.last.resume : t.play}
           <Arrow />
         </button>

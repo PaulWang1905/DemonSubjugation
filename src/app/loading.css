@@ -35,6 +35,18 @@
   overflow-wrap: anywhere;
 }
 
+/* a part of the site loading (parts.tsx): the card shows only once the
+   wait has lasted a moment, so a quick load shows nothing (it keeps its
+   room meanwhile, so nothing below it moves) */
+.ld-later {
+  animation: ld-later 0.3s step-end both;
+}
+@keyframes ld-later {
+  from {
+    visibility: hidden;
+  }
+}
+
 /* the bar: how far along, and a sweep that shows it is working */
 .ld-bar {
   position: relative;

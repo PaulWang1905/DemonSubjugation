@@ -60,7 +60,6 @@ const en = {
   importFailed: (why: string) => `Could not import saves: ${why}`,
   notSaves: "Not a save backup file",
   savesNotStored: "This browser's storage is full: new saves are kept only until this page closes. Export them (Options → Export saves) to keep them.",
-  fontFailed: (status: number) => `Could not load the font (${status}).`,
   /** What shows while a game starts (Loading.tsx). */
   loading: {
     of: "of",
@@ -204,7 +203,6 @@ const zh: PlayerText = {
   importFailed: (why: string) => `无法导入存档：${why}`,
   notSaves: "这不是存档备份文件",
   savesNotStored: "这个浏览器的存储空间已满：新的存档只保留到关闭本页为止。请导出存档（选项 → 导出存档）以免丢失。",
-  fontFailed: (status: number) => `无法加载字体（${status}）。`,
   loading: {
     of: "/",
     progress: "加载进度",

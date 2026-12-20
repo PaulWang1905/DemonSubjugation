@@ -467,7 +467,7 @@ function Row({
       <span className="rc-act">
         {added ? (
           onPlay && added !== true ? (
-            <button className="small rc-play" onClick={() => onPlay(added)} aria-label={`${t.play}: ${i.name}`}>
+            <button className="small rc-play" onClick={() => onPlay(added)} aria-label={`${t.play}: ${i.name}`} data-prefetch={added.format === "gam" && !added.reactOnly ? "device" : "player"}>
               {t.play}
             </button>
           ) : null

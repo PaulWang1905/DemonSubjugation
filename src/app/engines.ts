@@ -11,7 +11,7 @@
 // play on FMJ React alone.
 
 import type { StoredGame } from "../storage/db";
-import { pref, setPref } from "./playerShell";
+import { pref, setPref } from "./prefs";
 
 export type EngineId = "react" | "fulu" | "original";
 

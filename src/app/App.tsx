@@ -1,23 +1,13 @@
-import { isReactOnly, preferredEngine } from "../bbk/gamBuild";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import type { StoryNames } from "./DebugMenu";
 import { deleteGame, getFont, getGame, isPersistent, listFirmware, listGames, putFirmwareFile, putFont, putGame, type StoredGame } from "../storage/db";
 import { REQUIRED_REGIONS, type RegionId } from "../bbk/firmware";
-import { findLib } from "../bbk/gam";
-import { DevicePlayer } from "./DevicePlayer";
-import { forgetDevice, forgetSlots } from "./deviceStore";
 import { deleteSavesFor } from "../storage/saves";
-import { archiveId, importFiles } from "./importFiles";
-import { FuluPage } from "./FuluPage";
-import { FuluProgressPage } from "./FuluProgressPage";
-import { Library } from "./Library";
 import { engineFor, type EngineId } from "./engines";
-import { Player } from "./Player";
-import { Editor } from "../editor/ui/Editor";
-import { bellGame, demoGame } from "./demoGame";
 import { GitHubMark, REPO_URL } from "./links";
-import { GameMissingPage, HomePage, NotFoundPage, SiteFooter } from "./pages";
-import { AboutPage, GuidePage } from "./InfoPages";
+import { GameMissingPage, HomePage, NotFoundPage, PartFailedPage, SiteFooter } from "./pages";
+import { lazyPart, PartBoundary, PartLoading, PARTS, prefetch, prefetchOnIntent, prefetchWhenIdle, playParts } from "./parts";
+import "../editor/ui/editorStyles"; // (BBK Maker's style sheets stay with the site's: see that file)
 import { cameFrom, editorPath, go, Link, linkPageTo, PAGES, navigate, parsePath, playPath, useRoute, type PlayTarget } from "./router";
 import { setSiteLang, useSiteLang } from "./siteLang";
 import { pageTitle, SITE_TEXT } from "./siteText";
@@ -25,6 +15,16 @@ import { gamesText } from "./gamesText";
 import { topBarPlay } from "./yourGames";
 import { PixelText } from "./PixelText";
 import { Analytics } from "@vercel/analytics/react";
+
+// The parts of the site a first visit does not need, loaded when they are shown (parts.tsx).
+const Editor = lazyPart(PARTS.editor, (m) => m.Editor);
+const Player = lazyPart(PARTS.player, (m) => m.Player);
+const DevicePlayer = lazyPart(PARTS.device, (m) => m.DevicePlayer);
+const Library = lazyPart(PARTS.games, (m) => m.Library);
+const GuidePage = lazyPart(PARTS.info, (m) => m.GuidePage);
+const AboutPage = lazyPart(PARTS.info, (m) => m.AboutPage);
+const FuluPage = lazyPart(PARTS.fulu, (m) => m.FuluPage);
+const FuluProgressPage = lazyPart(PARTS.progress, (m) => m.FuluProgressPage);
 
 function copyBuffer(u: Uint8Array): ArrayBuffer {
   return u.slice().buffer as ArrayBuffer;
@@ -50,6 +50,7 @@ type Opened = { path: string } & (
   | { kind: "react"; game: StoredGame; playtest?: boolean }
   | { kind: "device"; game: StoredGame | null; os: "original" | "fulu" }
   | { kind: "missing" }
+  | { kind: "unloaded" }
 );
 
 /** A playtest from BBK Maker (not stored: kept while the page is). */
@@ -91,14 +92,14 @@ export function App() {
     void refresh();
   }, [refresh]);
 
+  // Fetch a part of the site ahead when a link or a Play button that opens
+  // it is pointed at, focused or touched; and, once the page is idle, the
+  // parts most often opened next, one at a time (not on a slow connection).
   // The Silent Bell's archive is built from its template the first time it
-  // is played (a moment on a slow phone): build it while the page is idle, so
-  // Play starts at once.
-  useEffect(() => {
-    if (typeof requestIdleCallback !== "function") return;
-    const id = requestIdleCallback(() => void bellGame(), { timeout: 8000 });
-    return () => cancelIdleCallback(id);
-  }, []);
+  // is played (a moment on a slow phone): it is built then too, so Play
+  // starts at once.
+  useEffect(() => prefetchOnIntent(), []);
+  useEffect(() => prefetchWhenIdle(["games", "player", "demos", "info", "fulu", "progress"], { demos: () => void PARTS.demos.loaded()?.bellGame() }), []);
 
   const onImport = useCallback(
     async (files: File[]): Promise<StoredGame[]> => {
@@ -107,6 +108,7 @@ export function App() {
       // (the games added, so the front page can start the one dropped there)
       const added: StoredGame[] = [];
       try {
+        const [{ archiveId, importFiles }, { isReactOnly, preferredEngine }, { findLib }] = await Promise.all([import("./importFiles"), import("../bbk/gamBuild"), import("../bbk/gam")]);
         const { items, errors } = await importFiles(files);
         const notes = [...errors];
         const bad = [...errors];
@@ -170,6 +172,7 @@ export function App() {
       deleteSavesFor(g.id);
       deleteSavesFor(`${g.id}-lib`);
       if (g.format === "gam") {
+        const { forgetDevice, forgetSlots } = await import("./deviceStore");
         for (const id of [`gam:${g.id}`, `gam:${g.id}:fulu`]) {
           await forgetDevice(id);
           await forgetSlots(id);
@@ -188,11 +191,19 @@ export function App() {
   useEffect(() => {
     const want = route.play;
     if (!want || !playAt) return setOpened(null);
+    // (the player's part loads while the game is read)
+    prefetch(playParts(want));
     let alive = true;
     const open = (o: Opened) => alive && setOpened(o);
     const redirect = (to: string) => alive && go(to, { replace: true });
     (async () => {
-      if (want.kind === "demo") return open({ path: playAt, kind: "react", game: want.demo === "lantern" ? demoGame() : bellGame() });
+      if (want.kind === "demo") {
+        const demos = await PARTS.demos.get().catch(() => null);
+        if (!alive) return;
+        // (not loaded: the player's part shows that it could not be)
+        if (!demos) return open({ path: playAt, kind: "unloaded" });
+        return open({ path: playAt, kind: "react", game: want.demo === "lantern" ? demos.demoGame() : demos.bellGame() });
+      }
       if (want.kind === "device") return open({ path: playAt, kind: "device", game: null, os: "original" });
       if (want.kind === "playtest") {
         if (playtest?.project === want.project) return open({ path: playAt, kind: "react", game: playtest.game, playtest: true });
@@ -306,7 +317,10 @@ export function App() {
   const fontPair = useMemo(() => ({ hzk16: fonts.hzk16, asc16: fonts.asc16 }), [fonts]);
 
   // (the player's page while the game is read too: the site's bar does not flash up)
-  const showPlayer = page === "play" && now?.kind !== "missing";
+  const showPlayer = page === "play" && now?.kind !== "missing" && now?.kind !== "unloaded";
+  // BBK Maker is loaded and mounted the first time it is shown, then stays mounted.
+  const [editorOn, setEditorOn] = useState(page === "editor");
+  if (page === "editor" && !editorOn) setEditorOn(true);
   return (
     <>
       {!showPlayer && (
@@ -347,11 +361,11 @@ export function App() {
               {t.switchTo}
             </button>
             {topPlay.kind === "continue" ? (
-              <button className="nav-play" onClick={() => play(topPlay.game)} title={t.navContinueTitle(topPlay.game.name)}>
+              <button className="nav-play" onClick={() => play(topPlay.game)} title={t.navContinueTitle(topPlay.game.name)} data-prefetch={engineFor(topPlay.game, firmwareReady) === "react" ? "player" : "device"}>
                 {t.navContinue}
               </button>
             ) : (
-              <button className="nav-play" onClick={() => playDemo("bell")} title={t.navPlayTitle}>
+              <button className="nav-play" onClick={() => playDemo("bell")} title={t.navPlayTitle} data-prefetch="player demos">
                 {t.navPlay}
               </button>
             )}
@@ -389,52 +403,66 @@ export function App() {
         )}
         {/* The editor stays mounted so an open project survives tab switches and playtests. */}
         <div hidden={showPlayer || page !== "editor" || (smallScreen && !editorAnyway)}>
-          <Editor onPlaytest={onPlaytest} project={page === "editor" ? (route.project ?? null) : undefined} onProject={onProject} onProjectName={setProjectName} />
+          {editorOn && (
+            <PartBoundary>
+              <Suspense fallback={<PartLoading />}>
+                <Editor onPlaytest={onPlaytest} project={page === "editor" ? (route.project ?? null) : undefined} onProject={onProject} onProjectName={setProjectName} />
+              </Suspense>
+            </PartBoundary>
+          )}
         </div>
         {page === "play" ? (
-          now?.kind === "device" ? (
-            <DevicePlayer key={`${now.game?.id ?? "4988"}:${now.os}`} game={now.game} os={now.game ? now.os : "original"} onExit={onExit} />
-          ) : now?.kind === "react" ? (
-            <Player key={now.game.id + (now.playtest ? now.game.addedAt : "")} game={now.game} fonts={fontPair} onExit={onExit} backTo={now.playtest ? "editor" : "library"} names={now.playtest ? playtest?.names : undefined} />
-          ) : now?.kind === "missing" ? (
-            <GameMissingPage onPlayDemo={playDemo} />
-          ) : null
+          <PartBoundary key={playAt}>
+            <Suspense fallback={<PartLoading />}>
+              {now?.kind === "device" ? (
+                <DevicePlayer key={`${now.game?.id ?? "4988"}:${now.os}`} game={now.game} os={now.game ? now.os : "original"} onExit={onExit} />
+              ) : now?.kind === "react" ? (
+                <Player key={now.game.id + (now.playtest ? now.game.addedAt : "")} game={now.game} fonts={fontPair} onExit={onExit} backTo={now.playtest ? "editor" : "library"} names={now.playtest ? playtest?.names : undefined} />
+              ) : now?.kind === "missing" ? (
+                <GameMissingPage onPlayDemo={playDemo} />
+              ) : now?.kind === "unloaded" ? (
+                <PartFailedPage />
+              ) : null}
+            </Suspense>
+          </PartBoundary>
         ) : (
-          <>
-            {page === "home" && (
-              <HomePage
-                onPlayDemo={playDemo}
-                busy={busy}
-                onOpenGames={async (files) => {
-                  // one game: play it; otherwise (several, fonts, errors) show them in the library
-                  const added = await onImport(files);
-                  if (added.length === 1) play(added[0]);
-                  else navigate("games");
-                }}
-              />
-            )}
-            {page === "games" && (
-              <Library
-                games={games}
-                fonts={{ HZK16: !!fonts.hzk16, ASC16: !!fonts.asc16 }}
-                persistent={persistent}
-                busy={busy}
-                messages={messages}
-              failed={failed}
-                onImport={onImport}
-                firmware={{ files: firmware.length, ready: firmwareReady }}
-                onPlay={play}
-                onTurnOn={() => go(playPath({ kind: "device" }))}
-                onPlayDemo={playDemo}
-                onDelete={onDelete}
-              />
-            )}
-            {page === "guide" && <GuidePage onPlayDemo={() => playDemo("bell")} />}
-            {page === "fulu" && <FuluPage />}
-            {page === "fulu-progress" && <FuluProgressPage />}
-            {page === "about" && <AboutPage />}
-            {page === "notfound" && <NotFoundPage onPlayDemo={playDemo} />}
-          </>
+          <PartBoundary key={page}>
+            <Suspense fallback={<PartLoading />}>
+              {page === "home" && (
+                <HomePage
+                  onPlayDemo={playDemo}
+                  busy={busy}
+                  onOpenGames={async (files) => {
+                    // one game: play it; otherwise (several, fonts, errors) show them in the library
+                    const added = await onImport(files);
+                    if (added.length === 1) play(added[0]);
+                    else navigate("games");
+                  }}
+                />
+              )}
+              {page === "games" && (
+                <Library
+                  games={games}
+                  fonts={{ HZK16: !!fonts.hzk16, ASC16: !!fonts.asc16 }}
+                  persistent={persistent}
+                  busy={busy}
+                  messages={messages}
+                failed={failed}
+                  onImport={onImport}
+                  firmware={{ files: firmware.length, ready: firmwareReady }}
+                  onPlay={play}
+                  onTurnOn={() => go(playPath({ kind: "device" }))}
+                  onPlayDemo={playDemo}
+                  onDelete={onDelete}
+                />
+              )}
+              {page === "guide" && <GuidePage onPlayDemo={() => playDemo("bell")} />}
+              {page === "fulu" && <FuluPage />}
+              {page === "fulu-progress" && <FuluProgressPage />}
+              {page === "about" && <AboutPage />}
+              {page === "notfound" && <NotFoundPage onPlayDemo={playDemo} />}
+            </Suspense>
+          </PartBoundary>
         )}
       </main>
       {!showPlayer && page !== "editor" && <SiteFooter onPlayDemo={playDemo} />}

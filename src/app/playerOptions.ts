@@ -1,6 +1,7 @@
-// The player's speeds and map views: in a module of their own so the site's
-// texts (siteText.ts, playerText.ts) can state them without the player's
-// React code (playerShell.tsx re-exports them).
+// The player's speeds and map views, and the device player's save slots:
+// in a module of their own so the site's texts (siteText.ts, playerText.ts,
+// the Guide) can state them without the players' code (playerShell.tsx and
+// deviceStore.ts re-export them).
 
 export const SPEEDS = [1, 1.25, 1.5, 1.75, 2, 3, 4];
 
@@ -14,3 +15,6 @@ export const MAP_VIEWS: Record<MapView, { mx: number; my: number }> = {
 export const mapViewOf = (v: string): MapView => (v === "wide" || v === "widest" ? v : "normal");
 /** A map view's size in tiles, as text ("13 × 8"; `sep` between the numbers). */
 export const mapTiles = (v: MapView, sep = " × ") => `${9 + 2 * MAP_VIEWS[v].mx}${sep}${6 + 2 * MAP_VIEWS[v].my}`;
+
+/** How many save-state slots each game has on the device player. */
+export const SLOTS = 3;

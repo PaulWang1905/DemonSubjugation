@@ -2,7 +2,13 @@
 // layout (built by scripts/fonts/build_fonts.py from open-source fonts; see
 // public/fonts/LICENSES.md). They are loaded only when chosen.
 import type { SmallFonts } from "../engine";
-import { playerText } from "./playerText";
+import { currentSiteLang } from "./siteLang";
+
+/** A font file that did not load. (Here rather than with the player's text: the site's pixel type loads with every page.) */
+const FONT_FAILED = {
+  en: (status: number) => `Could not load the font (${status}).`,
+  zh: (status: number) => `无法加载字体（${status}）。`,
+};
 
 export type FontSetId = "retro" | "ark" | "unifont";
 
@@ -32,7 +38,7 @@ function file(url: string): Promise<Uint8Array> {
   let p = files.get(url);
   if (!p) {
     p = fetch(`${url}?v=${FONT_VERSION}`).then(async (r) => {
-      if (!r.ok) throw new Error(playerText().fontFailed(r.status));
+      if (!r.ok) throw new Error(FONT_FAILED[currentSiteLang()](r.status));
       return new Uint8Array(await r.arrayBuffer());
     });
     p.catch(() => files.delete(url)); // try again next time

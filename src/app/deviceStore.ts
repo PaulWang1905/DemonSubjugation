@@ -10,12 +10,13 @@ import { FileType, listFiles, type FlashFile } from "../bbk/flashfs";
 import { gamInfo } from "../bbk/gam";
 import type { Machine, MachineState } from "../bbk/machine";
 import { deleteDevice, getDevice, putDevice, type StoredDevice } from "../storage/db";
+import { SLOTS } from "./playerOptions";
 
 /** A device whose state is kept: on the firmware, or on Fulu. */
 type Kept = { machine: Machine };
 
-/** How many save-state slots each game has. */
-export const SLOTS = 3;
+/** How many save-state slots each game has (playerOptions.ts). */
+export { SLOTS };
 
 /** A short digest of the OS ROM: a saved device only resumes on the same OS. */
 export async function osDigest(os: Uint8Array): Promise<string> {

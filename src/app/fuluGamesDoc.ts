@@ -1,10 +1,29 @@
-// docs/fulu-games.md, as Markdown, from src/app/fuluGames.ts (written by
-// scripts/bbk/fulu-games-doc.mts; tests/fulu-games.test.ts checks the file).
+// docs/fulu-games.md, as Markdown, from src/app/fuluGames.ts, and
+// src/app/fuluSummary.ts, its counts (both written by
+// scripts/bbk/fulu-games-doc.mts; tests/fulu-games.test.ts checks the files).
 import { COVERAGE, fuluSummary, GAMES, HAND_TESTS, MILESTONES, PLAY_HISTORY, PROBLEMS, REMAINING, remainingGames, type FuluGame } from "./fuluGames";
 
 const ON_FULU: Record<FuluGame["onFulu"], string> = { plays: "plays", ends: "ends", stops: "stops" };
 const FIRMWARE: Record<FuluGame["firmware"], string> = { full: "full", long: "30 minutes of play", play: "a minute of play", none: "—" };
 const cell = (s: string) => s.replace(/\|/g, "\\|");
+
+/** src/app/fuluSummary.ts: the list's counts, which the site's text shows on every page, without the list. */
+export function fuluSummaryModule(): string {
+  const n = fuluSummary();
+  return `// The counts of the Fulu progress list (src/app/fuluGames.ts, fuluSummary()),
+// which the site's text shows on every page: kept here so the first page a
+// visitor opens does not load the whole list. Written by
+// \`npx tsx scripts/bbk/fulu-games-doc.mts\` from fuluGames.ts: change that
+// file, then run the script (tests/fulu-games.test.ts checks this one).
+import type { fuluSummary } from "./fuluGames";
+
+export const FULU_SUMMARY: ReturnType<typeof fuluSummary> = {
+${Object.entries(n)
+  .map(([k, v]) => `  ${k}: ${v},`)
+  .join("\n")}
+};
+`;
+}
 
 export function fuluGamesMarkdown(): string {
   const n = fuluSummary();

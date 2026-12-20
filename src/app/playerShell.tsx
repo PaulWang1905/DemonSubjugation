@@ -6,24 +6,11 @@ import type { ScreenEffect } from "./hiresText";
 import { PALETTES } from "./palettes";
 import type { PlayerText } from "./playerText";
 import { SPEEDS } from "./playerOptions";
+import { pref, setPref } from "./prefs";
 
 export { MAP_VIEWS, mapViewOf, SPEEDS, type MapView } from "./playerOptions";
-
-export function pref<T extends string>(key: string, fallback: T): T {
-  try {
-    return (localStorage.getItem("fmj-react:" + key) as T) ?? fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-export function setPref(key: string, v: string): void {
-  try {
-    localStorage.setItem("fmj-react:" + key, v);
-  } catch {
-    /* not remembered */
-  }
-}
+// (they live in prefs.ts, which the site's frame loads too)
+export { pref, setPref } from "./prefs";
 
 export const effectOf = (v: string): ScreenEffect => (v === "lcd" || v === "lcd-shadow" || v === "smooth" || v === "smooth-keep" ? v : "none");
 

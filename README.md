@@ -460,7 +460,8 @@ src/
                        for RPG-kit games
   fulu/                Fulu, the stand-in for the 4988's OS
   app/                 React shell: pages, library/importer, players, keypad,
-                       screen effects
+                       screen effects; loaded in parts (parts.tsx: BBK Maker,
+                       the players and the pages besides Home load when opened)
   storage/             IndexedDB (archives, fonts) and localStorage (saves)
 tests/                 vitest: unit tests + optional real-data tests
 ```

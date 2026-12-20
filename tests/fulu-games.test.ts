@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import { COVERAGE, FIRMWARE_LOG, FULU_COUNTS, fuluSummary, GAMES, HAND_TESTS, MILESTONES, PROBLEMS, REMAINING, FULU_OTHERS } from "../src/app/fuluGames";
 import { FUNCTIONS } from "../src/fulu/os";
 import { HELPERS } from "../src/fulu/runtime";
-import { fuluGamesMarkdown } from "../src/app/fuluGamesDoc";
+import { fuluGamesMarkdown, fuluSummaryModule } from "../src/app/fuluGamesDoc";
+import { FULU_SUMMARY } from "../src/app/fuluSummary";
 import { findLib } from "../src/bbk/gam";
 
 const DOC = new URL("../docs/fulu-games.md", import.meta.url);
@@ -12,6 +13,11 @@ const DOC = new URL("../docs/fulu-games.md", import.meta.url);
 describe("the games Fulu should run", () => {
   it("docs/fulu-games.md is written from the list (npx tsx scripts/bbk/fulu-games-doc.mts)", () => {
     expect(readFileSync(DOC, "utf8")).toBe(fuluGamesMarkdown());
+  });
+
+  it("src/app/fuluSummary.ts, the counts the site's text shows, is written from the list (the same script)", () => {
+    expect(readFileSync(new URL("../src/app/fuluSummary.ts", import.meta.url), "utf8")).toBe(fuluSummaryModule());
+    expect(FULU_SUMMARY).toEqual(fuluSummary());
   });
 
   it("names only problems that exist, and each game once", () => {

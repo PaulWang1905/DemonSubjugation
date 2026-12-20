@@ -1,10 +1,9 @@
 // The Guide and About pages, in the site's look (the home page's type and
 // buttons, the Fulu page's head, figures and numbered rows).
-import { fuluSummary } from "./fuluGames";
+import { FULU_SUMMARY } from "./fuluSummary";
 import { REPO_URL } from "./links";
 import { LOCKED_GAMES } from "./lockedGame";
-import { SLOTS } from "./deviceStore";
-import { mapTiles, SPEEDS } from "./playerOptions";
+import { mapTiles, SLOTS, SPEEDS } from "./playerOptions";
 import { Link } from "./router";
 import { PLAYER_TEXT } from "./playerText";
 import { useSiteLang } from "./siteLang";
@@ -16,7 +15,7 @@ import { PixelText } from "./PixelText";
 type Row = [title: string, text: string];
 
 // How many of the 4988 game collection's programs run on Fulu (from its progress list).
-const FULU = fuluSummary();
+const FULU = FULU_SUMMARY;
 const FULU_RUN = FULU.plays + FULU.ends;
 const FULU_EN = `${FULU_RUN === FULU.total ? "All" : `${FULU_RUN} of the`} ${FULU.total} programs of the 4988 game collection run on it.`;
 const FULU_ZH = `4988 游戏合集的 ${FULU.total} 个程序${FULU_RUN === FULU.total ? "全部" : `中有 ${FULU_RUN} 个`}能在上面运行。`;
@@ -275,7 +274,7 @@ export function GuidePage({ onPlayDemo }: { onPlayDemo: () => void }) {
             {t.cta}
             <Arrow />
           </Link>
-          <button className="h-btn f-btn-line" onClick={onPlayDemo}>
+          <button className="h-btn f-btn-line" onClick={onPlayDemo} data-prefetch="player demos">
             {t.demo}
             <span aria-hidden="true">›</span>
           </button>
