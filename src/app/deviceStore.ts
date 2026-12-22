@@ -9,11 +9,28 @@
 import { FileType, listFiles, type FlashFile } from "../bbk/flashfs";
 import { gamInfo } from "../bbk/gam";
 import type { Machine, MachineState } from "../bbk/machine";
+import type { Cheats } from "../engine";
 import { deleteDevice, getDevice, putDevice, type StoredDevice } from "../storage/db";
 import { SLOTS } from "./playerOptions";
 
-/** A device whose state is kept: on the firmware, or on Fulu. */
-type Kept = { machine: Machine };
+/** A device whose state is kept: on the firmware, or on Fulu; with the debug menu's switches for its game, if it has any. */
+export type Kept = { machine: Machine; kit?: Pick<Cheats, "switches" | "setSwitch"> | null };
+
+/**
+ * The machine's state saved or loaded (`act`) with the game's own
+ * random-battle setting in its memory: "No random battles" keeps it at 0,
+ * and is not saved with the device, so battles would stay off when the game
+ * is opened again. (Loading, the switch then reads the setting loaded.)
+ */
+export function withOwnBattles<T>(kit: Kept["kit"], act: () => T): T {
+  if (!kit?.switches().noRandomBattles) return act();
+  kit.setSwitch("noRandomBattles", false);
+  try {
+    return act();
+  } finally {
+    kit.setSwitch("noRandomBattles", true);
+  }
+}
 
 /** How many save-state slots each game has (playerOptions.ts). */
 export { SLOTS };
@@ -64,7 +81,7 @@ async function gzipFlash(data: Uint8Array): Promise<ArrayBuffer> {
 /** A device as stored: its state and its gzipped flash. */
 async function pack(id: string, os: string, device: Kept): Promise<StoredDevice> {
   // (the state and the flash at the same moment: the flash is copied before it is compressed)
-  const state = device.machine.saveState();
+  const state = withOwnBattles(device.kit, () => device.machine.saveState());
   const flash = await gzipFlash(device.machine.flash.data);
   return { id, os, state, flash, savedAt: Date.now() };
 }
@@ -73,23 +90,39 @@ async function pack(id: string, os: string, device: Kept): Promise<StoredDevice>
 async function unpack(saved: StoredDevice | null, os: string, device: Kept): Promise<boolean> {
   if (!saved || saved.os !== os) return false;
   device.machine.flash.data.set(await gunzip(saved.flash));
-  device.machine.loadState(saved.state);
+  withOwnBattles(device.kit, () => device.machine.loadState(saved.state));
   return true;
 }
 
+/** The saves under way, the last of each device: a game left and opened again at once waits for it, rather than resume as it was stored before. */
+const saving = new Map<string, Promise<void>>();
+const settled = (id: string) => saving.get(id)?.catch(() => {});
+
 export async function saveDevice(id: string, os: string, device: Kept): Promise<void> {
-  await putDevice(await pack(id, os, device));
+  const packing = pack(id, os, device), before = settled(id);
+  const save = packing.then(async (d) => {
+    await before;
+    await putDevice(d);
+  });
+  saving.set(id, save);
+  try {
+    await save;
+  } finally {
+    if (saving.get(id) === save) saving.delete(id);
+  }
 }
 
 /** Put a saved device back; false if there is none for this OS. */
 export async function restoreDevice(id: string, os: string, device: Kept): Promise<boolean> {
+  await settled(id);
   return unpack(await getDevice(id), os, device);
 }
 
 /** The flash of a saved device (the program and its save slots), whatever state it was left in. */
 export async function savedFlash(id: string): Promise<Uint8Array | null> {
-  const saved = await getDevice(id);
-  return saved ? gunzip(saved.flash) : null;
+  await settled(id);
+  const kept = await getDevice(id);
+  return kept ? gunzip(kept.flash) : null;
 }
 
 /** The program `gam` as installed in `flash`, if it is. */
@@ -174,5 +207,8 @@ export async function importDevice(id: string, file: Blob): Promise<{ device: St
   return { device, game: data.game ?? "" };
 }
 
-/** Store a device read from a file. */
-export const storeDevice = putDevice;
+/** Store a device read from a file (after a save under way, which would replace it). */
+export async function storeDevice(device: StoredDevice): Promise<void> {
+  await settled(device.id);
+  await putDevice(device);
+}

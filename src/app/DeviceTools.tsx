@@ -8,6 +8,7 @@ import type { Device } from "../bbk/device";
 import type { MachineState } from "../bbk/machine";
 import { MemorySearch, type Test } from "../bbk/memorySearch";
 import { FuluDevice } from "../fulu/device";
+import { withOwnBattles, type Kept } from "./deviceStore";
 import { NAMES } from "../fulu/os";
 
 /** A saved moment of the device: its machine and its flash. */
@@ -23,6 +24,10 @@ interface Props {
   slots: (Snapshot | null)[];
   /** Run the device one frame. */
   step: () => void;
+  /** The debug menu's switches, if the game has any (a state is saved and loaded without them). */
+  kit: Kept["kit"];
+  /** After a state is loaded. */
+  onLoad: () => void;
 }
 
 const hex = (n: number, digits = 4) => n.toString(16).toUpperCase().padStart(digits, "0");
@@ -33,7 +38,7 @@ const TESTS: [Test, string][] = [
   ["down", "Went down"],
 ];
 
-export function DeviceTools({ device, slots, step }: Props) {
+export function DeviceTools({ device, slots, step, kit, onLoad }: Props) {
   const m = device.machine;
   const [, setVersion] = useState(0);
   const changed = () => setVersion((v) => v + 1);
@@ -43,12 +48,13 @@ export function DeviceTools({ device, slots, step }: Props) {
   const [at, setAt] = useState(0x1900);
 
   const save = (i: number) => {
-    slots[i] = { state: m.saveState(), flash: m.flash.data.slice(), at: new Date() };
+    slots[i] = { state: withOwnBattles(kit, () => m.saveState()), flash: m.flash.data.slice(), at: new Date() };
     changed();
   };
   const load = (s: Snapshot) => {
     m.flash.data.set(s.flash);
-    m.loadState(s.state);
+    withOwnBattles(kit, () => m.loadState(s.state));
+    onLoad();
     if (device instanceof FuluDevice) {
       device.fulu.textMarks.clear();
       device.resumed();

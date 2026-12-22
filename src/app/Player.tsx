@@ -300,7 +300,8 @@ export function Player({ game, fonts, onExit, backTo = "library", names }: Props
       .text()
       .then((t) => {
         const n = importSaves(game.id, t);
-        flash(pt.importedSaves(n));
+        if (savesStored()) flash(pt.importedSaves(n));
+        else setNotice(pt.savesNotStored);
       })
       .catch((e) => {
         const why = (e as Error).message;
@@ -479,7 +480,7 @@ export function Player({ game, fonts, onExit, backTo = "library", names }: Props
           </button>
           <label className="button ghost">
             {pt.importSaves}
-            <input type="file" accept=".json,application/json" hidden onChange={(e) => uploadSaves(e.target.files?.[0])} />
+            <input type="file" accept=".json,application/json" hidden onChange={(e) => (uploadSaves(e.target.files?.[0]), (e.target.value = ""))} />
           </label>
         </div>
       </div>

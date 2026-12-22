@@ -16,7 +16,7 @@ import { CPU_HZ } from "../bbk/machine";
 import { Keys, readLibrary, type EngineKey } from "../engine";
 import { getFirmware, type StoredGame } from "../storage/db";
 import { FULU_OS, FuluDevice } from "../fulu/device";
-import { exportDevice, importDevice, installedProgram, loadSlot, osDigest, restoreDevice, saveDevice, savedFlash, saveSlot, slotTimes, storeDevice } from "./deviceStore";
+import { exportDevice, importDevice, installedProgram, loadSlot, osDigest, restoreDevice, saveDevice, savedFlash, saveSlot, slotTimes, storeDevice, type Kept } from "./deviceStore";
 import { loadFontSet, loadSmallFonts } from "./fonts";
 import { DebugMenu } from "./DebugMenu";
 import { DeviceTools, type Snapshot } from "./DeviceTools";
@@ -110,7 +110,8 @@ export function DevicePlayer({ game, os: wanted, onExit }: Props) {
   const id = game ? `gam:${game.id}${onFuluOs ? ":fulu" : ""}` : "4988";
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
-  const deviceRef = useRef<{ device: Device | FuluDevice; os: string } | null>(null);
+  /** The device on, and as it is kept (deviceStore.ts). */
+  const deviceRef = useRef<{ device: Device | FuluDevice; os: string; kept: Kept } | null>(null);
   // The hidden debug menu (hold the screen, as in FMJ React's player):
   // the game's party, items and story for games made with BBK's RPG kit,
   // and the device's own tools for any program. The game is paused while it
@@ -119,6 +120,12 @@ export function DevicePlayer({ game, os: wanted, onExit }: Props) {
   const kitRef = useRef<KitCheats | null>(null);
   /** The wider map view, for games made with the RPG kit (their library is in the .gam). */
   const wideRef = useRef<WideView | null>(null);
+  /** The library in the game's .gam, for both. */
+  const libraryRef = useRef<Uint8Array | null>(null);
+  /** Start the wider view afresh (a state was loaded: what it showed is not to be held, as it may be with the game paused). */
+  const newView = () => {
+    wideRef.current = libraryRef.current && new WideView(libraryRef.current);
+  };
   // (known from the file before the device is on: the menus that depend on it are there from the
   // start, so the toolbar does not grow a row, and the page move, once the program runs)
   const hasMap = useMemo(() => !!game && findLib(new Uint8Array(game.data)) >= 0, [game]);
@@ -282,11 +289,12 @@ export function DevicePlayer({ game, os: wanted, onExit }: Props) {
       }
       void slotTimes(id).then((t) => alive && setSlotTimes(t));
       if (!alive) return;
-      deviceRef.current = { device, os };
       const lib = game ? findLib(new Uint8Array(game.data)) : -1;
       const library = game && lib >= 0 ? new Uint8Array(game.data).subarray(lib) : null;
       kitRef.current = library ? new KitCheats(device.machine, readLibrary(library)) : null;
-      wideRef.current = library ? new WideView(library) : null;
+      libraryRef.current = library;
+      newView();
+      deviceRef.current = { device, os, kept: { machine: device.machine, kit: kitRef.current } };
       if (device instanceof FuluDevice) device.fulu.moreText.library = library;
       slots.current = [null, null, null, null];
       setOnFulu(!original);
@@ -297,7 +305,7 @@ export function DevicePlayer({ game, os: wanted, onExit }: Props) {
       const d = deviceRef.current;
       deviceRef.current = null;
       // (the player is closing: nowhere left to say it failed but the console)
-      if (d) saveDevice(id, d.os, d.device).catch((e) => console.warn("Could not store the device", e));
+      if (d) saveDevice(id, d.os, d.kept).catch((e) => console.warn("Could not store the device", e));
     };
   }, [id, game, generation]);
 
@@ -306,7 +314,7 @@ export function DevicePlayer({ game, os: wanted, onExit }: Props) {
     if (status.kind !== "running") return;
     const save = () => {
       const d = deviceRef.current;
-      if (d) saveDevice(id, d.os, d.device).catch(notStored);
+      if (d) saveDevice(id, d.os, d.kept).catch(notStored);
     };
     const hidden = () => document.visibilityState === "hidden" && save();
     const timer = window.setInterval(save, SAVE_EVERY_MS);
@@ -388,8 +396,8 @@ export function DevicePlayer({ game, os: wanted, onExit }: Props) {
             else shownStop.current = why;
             // keep the device as it stopped (its flash holds the saves made just before; if the
             // page is closed at the stop, the program starts afresh next time, with those saves)
-            const kept = deviceRef.current;
-            if (kept) saveDevice(id, kept.os, kept.device).catch(notStored);
+            const on = deviceRef.current;
+            if (on) saveDevice(id, on.os, on.kept).catch(notStored);
             setStatus({ kind: "error", message: canGoOn ? text.fuluCannot(why) : text.ended, canGoOn });
           }
         }
@@ -562,7 +570,7 @@ export function DevicePlayer({ game, os: wanted, onExit }: Props) {
     const d = deviceRef.current;
     if (!d) return;
     try {
-      await saveSlot(id, n, d.os, d.device);
+      await saveSlot(id, n, d.os, d.kept);
     } catch (e) {
       return notStored(e);
     }
@@ -572,7 +580,8 @@ export function DevicePlayer({ game, os: wanted, onExit }: Props) {
   const loadState = async (n: number) => {
     const d = deviceRef.current;
     if (!d) return;
-    if (!(await loadSlot(id, n, d.os, d.device))) return setNotice(dt.saves.otherOs);
+    if (!(await loadSlot(id, n, d.os, d.kept))) return setNotice(dt.saves.otherOs);
+    newView();
     if (d.device instanceof FuluDevice) {
       d.device.fulu.stopped = null;
       d.device.fulu.resumable = false;
@@ -588,7 +597,7 @@ export function DevicePlayer({ game, os: wanted, onExit }: Props) {
     const d = deviceRef.current;
     if (!d) return;
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(await exportDevice(title, d.os, d.device));
+    a.href = URL.createObjectURL(await exportDevice(title, d.os, d.kept));
     // (in ASCII: some browsers drop a name in Chinese and call the file "download")
     const name = title.replace(/[^\x20-\x7e]/g, "").trim().replace(/\s+/g, "-") || "4988";
     a.download = `${name}-saves-${new Date().toISOString().slice(0, 10)}.json`;
@@ -605,6 +614,7 @@ export function DevicePlayer({ game, os: wanted, onExit }: Props) {
     } catch {
       return setNotice(dt.saves.notAFile);
     }
+    const playing = deviceRef.current;
     try {
       // the device in play is replaced, not saved over the file's
       deviceRef.current = null;
@@ -614,6 +624,7 @@ export function DevicePlayer({ game, os: wanted, onExit }: Props) {
       setGeneration((g) => g + 1);
       flash(dt.saves.imported);
     } catch (e) {
+      deviceRef.current = playing; // (not stored: the game in play goes on)
       notStored(e);
     }
   };
@@ -887,7 +898,7 @@ export function DevicePlayer({ game, os: wanted, onExit }: Props) {
         <DebugMenu
           cheats={kitRef.current}
           onChange={() => {}}
-          device={<DeviceTools device={deviceRef.current.device} slots={slots.current} step={() => deviceRef.current?.device.machine.run(CPU_HZ / FPS)} />}
+          device={<DeviceTools device={deviceRef.current.device} slots={slots.current} step={() => deviceRef.current?.device.machine.run(CPU_HZ / FPS)} kit={kitRef.current} onLoad={newView} />}
           onClose={() => setDebugOpen(false)}
         />
       )}
