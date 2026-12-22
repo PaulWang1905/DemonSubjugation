@@ -47,7 +47,7 @@ export class ScreenMainGame extends BaseScreen {
   ) {
     super();
     if (SaveLoadGame.startNewGame) {
-      Combat.FightDisable();
+      Combat.clear();
       ScriptResources.initGlobalVar();
       ScriptResources.initGlobalEvents();
       // (nothing of a game played before this one: its place, its scene's name, its DISABLESAVE)

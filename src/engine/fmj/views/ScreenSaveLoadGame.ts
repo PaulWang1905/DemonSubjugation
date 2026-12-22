@@ -132,7 +132,7 @@ export class ScreenSaveLoadGame extends BaseScreen {
       SaveLoadGame.read(this.game, ioIn);
       ScriptResources.read(ioIn);
       DeviceFlags.read(ioIn);
-      SaveLoadGame.readRest(ioIn);
+      SaveLoadGame.readRest(this.game, ioIn);
     } catch (e) {
       restore();
       throw e;

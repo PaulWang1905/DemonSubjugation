@@ -85,7 +85,7 @@ describe("a save keeps", () => {
     save(e);
     // a save from before the last block: the same bytes without it
     const [path, hex] = [...saves.data][0];
-    saves.data.set(path, hex.slice(0, -2 * 15));
+    saves.data.set(path, hex.slice(0, -2 * 16));
     Player.sMoney = 0;
     Global.disableSave = true;
     load(e);

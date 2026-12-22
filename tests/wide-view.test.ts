@@ -54,7 +54,7 @@ function marginBlank(e: Engine, mx: number): boolean {
 }
 
 afterEach(() => {
-  if (Combat.IsActive()) Combat.FightDisable?.();
+  Combat.resetAll(); // (a battle under way does not end with FightDisable, as on the device)
 });
 
 describe("wider map view", () => {

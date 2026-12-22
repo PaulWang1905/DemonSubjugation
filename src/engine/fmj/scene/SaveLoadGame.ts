@@ -68,8 +68,9 @@ export const SaveLoadGame = {
 
   /**
    * What the layout above has no room for: the money and the event timer (in
-   * ms) in full (it keeps their low 16 bits) and whether saving is off
-   * (DISABLESAVE). The device saves all three (bytes 0x1C-0x1F, 0x64-0x67).
+   * ms) in full (it keeps their low 16 bits), whether saving is off
+   * (DISABLESAVE), and the random fights set while they are off. The device
+   * saves them all (bytes 0x1C-0x1F, 0x64-0x67, 0x19-0x1B and 0x20-0x27).
    */
   writeRest(game: Game, out: ObjectOutput): void {
     const p = game.mainScene.scriptProcess;
@@ -78,9 +79,10 @@ export const SaveLoadGame = {
     out.writeLong(p.timer);
     out.writeLong(p.timerCounter);
     out.writeBoolean(Global.disableSave);
+    Combat.writeOff(out);
   },
 
-  readRest(coder: ObjectInput): void {
+  readRest(game: Game, coder: ObjectInput): void {
     Global.disableSave = false;
     if (coder.remaining() < 15 || coder.readInt() !== REST_MARK) return;
     Player.sMoney = coder.readLong();
@@ -88,6 +90,8 @@ export const SaveLoadGame = {
     p.timer = coder.readLong();
     p.timerCounter = coder.readLong();
     Global.disableSave = coder.readBoolean();
+    // (the first saves with this block end here)
+    if (coder.remaining() > 0) Combat.readOff(game, coder);
   },
 
   read(game: Game, coder: ObjectInput): void {

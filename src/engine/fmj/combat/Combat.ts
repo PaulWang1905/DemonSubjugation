@@ -42,6 +42,7 @@ const sRandom = new Random();
 /** Centre coordinates of the party members. */
 const sPlayerPos = [new Point(64 + 12, 52 + 18), new Point(96 + 12, 48 + 18), new Point(128 + 12, 40 + 18)];
 
+/** Random fights are on. (With fmj.kt's rules a scripted battle turns them on too.) */
 let sIsEnable = false;
 let globalDisableFighting = false;
 let sIsFighting = false;
@@ -624,7 +625,7 @@ export class Combat extends BaseScreen implements CombatUICallBack {
   // -- static API (Kotlin companion object) ----------------------------------
 
   static IsActive(): boolean {
-    return sIsEnable && sInstance != null && sIsFighting;
+    return sInstance != null && sIsFighting;
   }
 
   /** Enable random fights. */
@@ -632,10 +633,27 @@ export class Combat extends BaseScreen implements CombatUICallBack {
     sIsEnable = true;
   }
 
-  /** Disable random fights. */
+  /**
+   * Disable random fights. On the device (_00205443) this is a switch and no
+   * more: the monsters stay set, so FIGHTENABLE brings them back, and a
+   * battle under way goes on. fmj.kt forgets them until the next INITFIGHT.
+   */
   static FightDisable(): void {
     sIsEnable = false;
+    if (!EngineSettings.originalDamageFormula) sInstance = null;
+  }
+
+  /** No fights at all: none on, none set (a new game, or before a save is read). */
+  static clear(): void {
+    sIsEnable = false;
+    sIsFighting = false;
     sInstance = null;
+    sInstanceBk = null;
+  }
+
+  /** What INITFIGHT set for random fights, also while a scripted battle is on. */
+  private static get randomFights(): Combat | null {
+    return sIsRandomFight ? sInstance : sInstanceBk;
   }
 
   /** Debug switch: suppress random encounters entirely. */
@@ -645,11 +663,8 @@ export class Combat extends BaseScreen implements CombatUICallBack {
 
   /** Reset all combat globals (used when a new game is booted). */
   static resetAll(): void {
-    sIsEnable = false;
+    Combat.clear();
     globalDisableFighting = false;
-    sIsFighting = false;
-    sInstance = null;
-    sInstanceBk = null;
     sIsRandomFight = false;
   }
 
@@ -672,10 +687,17 @@ export class Combat extends BaseScreen implements CombatUICallBack {
   }
 
   static write(out: ObjectOutput): void {
-    const fightEnabled = sIsEnable && sInstance != null;
-    out.writeBoolean(fightEnabled);
-    if (fightEnabled) {
-      const c = sInstance!;
+    Combat.writeRandomFights(out, sIsEnable ? Combat.randomFights : null);
+  }
+
+  /** The random fights set while they are off (the device saves the monsters and pictures either way), for the end of a save. */
+  static writeOff(out: ObjectOutput): void {
+    Combat.writeRandomFights(out, sIsEnable ? null : Combat.randomFights);
+  }
+
+  private static writeRandomFights(out: ObjectOutput, c: Combat | null): void {
+    out.writeBoolean(c != null);
+    if (c != null) {
       out.writeIntArray(c.mMonsterType ?? []);
       out.writeInt(c.mScrb);
       out.writeInt(c.mScrl);
@@ -691,17 +713,22 @@ export class Combat extends BaseScreen implements CombatUICallBack {
 
   static read(parent: GameNode, coder: ObjectInput): void {
     // (nothing of the fights before loading: FIGHTENABLE would bring them back)
-    sIsEnable = false;
-    sIsFighting = false;
-    sInstance = null;
-    sInstanceBk = null;
-    if (coder.readBoolean()) {
-      const monsterType = coder.readIntArray();
-      const scrb = coder.readInt();
-      const scrl = coder.readInt();
-      const scrr = coder.readInt();
-      Combat.InitFight(parent, monsterType, scrb, scrl, scrr);
-    }
+    Combat.clear();
+    Combat.readRandomFights(parent, coder);
+  }
+
+  static readOff(parent: GameNode, coder: ObjectInput): void {
+    if (Combat.readRandomFights(parent, coder)) Combat.FightDisable();
+  }
+
+  private static readRandomFights(parent: GameNode, coder: ObjectInput): boolean {
+    if (!coder.readBoolean()) return false;
+    const monsterType = coder.readIntArray();
+    const scrb = coder.readInt();
+    const scrl = coder.readInt();
+    const scrr = coder.readInt();
+    Combat.InitFight(parent, monsterType, scrb, scrl, scrr);
+    return true;
   }
 
   /**
@@ -740,7 +767,8 @@ export class Combat extends BaseScreen implements CombatUICallBack {
   }
 
   private static PrepareForNewCombat(): void {
-    sIsEnable = true;
+    // (on the device ENTERFIGHT leaves the switch as it is: a scripted battle does not turn random fights on)
+    if (!EngineSettings.originalDamageFormula) sIsEnable = true;
     sIsFighting = true;
     sInstance!.prepareForNewCombat();
   }

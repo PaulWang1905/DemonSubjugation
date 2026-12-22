@@ -68,6 +68,7 @@ revive branch works on fallen members (the C file has that test inverted).
 | Bag (`_00239BE2`, `_00239F29`) | 99 per kind, 200 kinds; taking at least as many as there are removes the kind and succeeds; the last kind fills the gap | No limits; not enough failed |
 | Fallen members | Lose their statuses (stat changes stay) | — |
 | Poses | Weak when asleep or under ¼ HP, guarding when defending | Weak under 1/10 HP |
+| FIGHTENABLE, FIGHTDISENABLE (`_0020541C`, `_00205443`) | A switch for random battles only: INITFIGHT's monsters and pictures stay set while it is off (also in saves), and ENTERFIGHT neither needs nor changes it | FIGHTDISENABLE forgot the monsters, and ended a scripted battle under way |
 | Round limit of scripted battles | After limit + 1 rounds the battle ends with neither result; the script continues after ENTERFIGHT and the fallen stay down | Ignored |
 
 ### Script commands
@@ -145,9 +146,10 @@ really deals the flag value, and an NPC walks until it reaches its target
 
 - **Save files** use fmj.kt's layout plus what scripts set with ATTRIBSET
   9-14 and, at the end, the money and the event timer in full (fmj.kt keeps
-  16 bits of each) and whether DISABLESAVE is on; the device stored a memory
-  image. What is saved is the same game state. (Saves without that last part
-  still load; ones from before the ATTRIBSET values do not.)
+  16 bits of each), whether DISABLESAVE is on and the random battles set
+  while they are off; the device stored a memory image. What is saved is the
+  same game state. (Saves without that last part still load; ones from before
+  the ATTRIBSET values do not.)
 - **Screens and menus** are drawn as fmj.kt draws them, which already
   follows the device's positions closely (the in-game menu, the system
   menu and the actor list sit within a pixel of the original's boxes). The
