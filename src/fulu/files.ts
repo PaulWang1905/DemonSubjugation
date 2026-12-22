@@ -250,9 +250,10 @@ function freeSlot(): number | null {
 
 /**
  * Sectors for a file of `size` bytes: its first page, or null. One sector:
- * as claimSector finds it. More: that many free sectors just below the user
- * area, so that the file's pages run on from the lowest without a gap (a
- * file's pages are read one after another from its first).
+ * as claimSector finds it. More: that many side by side, so that the file's
+ * pages run on from the lowest without a gap (a file's pages are read one
+ * after another from its first): from the top, the area's data sectors no
+ * live file uses, then the free ones just below the area.
  */
 function allocate(size: number): number | null {
   const f = flash(), sectors = Math.max(1, Math.ceil(size / 0x1000));
@@ -262,10 +263,13 @@ function allocate(size: number): number | null {
     if (s === null) return null;
     first = s;
   } else {
-    const area = userSectors(), top = area.length ? area[area.length - 1] - 1 : TOP;
-    first = top - sectors + 1;
-    if (first <= 0) return null;
-    for (let s = first; s <= top; s++) if (f[sectorMap(s)] !== 0xff) return null;
+    const area = userSectors(), live = liveSectors(), below = area.length ? area[area.length - 1] - 1 : TOP;
+    let run = 0;
+    for (first = TOP; ; first--) {
+      if (first <= 0 || (first <= below && f[sectorMap(first)] !== 0xff)) return null;
+      run = first <= below || (f[sectorMap(first)] === 2 && !live.has(first)) ? run + 1 : 0;
+      if (run === sectors) break;
+    }
   }
   for (let s = first; s < first + sectors; s++) {
     f[sectorMap(s)] = 2;

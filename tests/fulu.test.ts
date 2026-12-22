@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { Key } from "../src/bbk/keys";
 import { CPU_HZ } from "../src/bbk/machine";
 import { FAR_CALL, Fulu } from "../src/fulu/fulu";
+import { FUNCTIONS } from "../src/fulu/os";
 
 /** A .gam: segment 0 (code at $5050), segment 1, and data at file offset $8000. */
 function program(main: number[], segment1: number[], data: number[]): Uint8Array {
@@ -285,5 +286,46 @@ describe("Fulu", () => {
         expect(f[(p < 0x1000 ? 0x1000 : 0x8000) + ((p >> 4) & 0xff)]).toBe(2); // in a data sector
       }
     });
+  });
+
+  it("keeps saving a file over 4 KB, deleted and written again each time, and leaves other files alone", () => {
+    const fulu = run(program([0x60], [], [])), ram = fulu.machine.ram;
+    const ARGS = 0x1700, NAME = 0x3000, ID = 0x3010, HANDLE = 0x3012, BUFFER = 0x3100, SIZE = 5000;
+    const call = (entry: number, a: number, args: number[] = []) => {
+      ram.set(args, ARGS);
+      ram.set([ARGS & 0xff, ARGS >> 8], 0x28);
+      fulu.machine.cpu.a = a;
+      FUNCTIONS[entry].run(fulu);
+      return fulu.machine.cpu.a;
+    };
+    const word = (v: number) => [v & 0xff, v >> 8];
+    /** A new file of `size` bytes, each `fill`: its handle, open to write, or null. */
+    const create = (size: number, fill: number) => {
+      if (!call(0xe9c8, 9, [...word(size), 0, 0, ...word(NAME), ...word(ID), ...word(HANDLE)])) return null;
+      const h = ram[HANDLE];
+      ram.fill(fill, BUFFER, BUFFER + 200);
+      for (let n = 0; n < size; n += 200) expect(call(0xe9d4, h, [Math.min(200, size - n), ...word(BUFFER)])).toBe(1);
+      return h;
+    };
+    const bytes = (id: number, size: number) => new Set(fulu.machine.flash.data.subarray(id << 8, (id << 8) + size));
+    const id = () => ram[ID] | (ram[ID + 1] << 8);
+
+    call(0xe9d1, create(100, 0x11)!);
+    const other = id();
+    // (as a game saves over a slot: more times than the flash has room for the file)
+    for (let n = 0; n < 300; n++) {
+      const h = create(SIZE, n & 0xff);
+      expect(h, `save ${n + 1}`).not.toBeNull();
+      expect(bytes(id(), SIZE)).toEqual(new Set([n & 0xff]));
+      expect(bytes(other, 100)).toEqual(new Set([0x11]));
+      expect(call(0xe9dd, h!)).toBe(1);
+    }
+    // two at once have sectors of their own
+    call(0xe9d1, create(SIZE, 0x22)!);
+    const first = id();
+    call(0xe9d1, create(9000, 0x33)!);
+    expect(bytes(first, SIZE)).toEqual(new Set([0x22]));
+    expect(bytes(id(), 9000)).toEqual(new Set([0x33]));
+    expect(bytes(other, 100)).toEqual(new Set([0x11]));
   });
 });

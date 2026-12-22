@@ -649,9 +649,10 @@ They work on the same format and keep the 4 open-file records at `$2122`
 index in its sector, the sector). The OS's workspace (`$2100-$219F`,
 `$80-$8F`, `$20-$27`) and registers other than A are declared `ownState`.
 Where a deleted file's space goes is Fulu's own rule: reuse a data sector
-no live file uses, from the top, as the OS was seen to. So the shadow run
-compares **the files a program can see** (the live entries in order, and
-each file's contents) rather than raw flash bytes.
+no live file uses, from the top, as the OS was seen to (for a file over
+4 KB, that many side by side). So the shadow run compares **the files a
+program can see** (the live entries in order, and each file's contents)
+rather than raw flash bytes.
 
 ### 7.8 The rest
 
