@@ -23,6 +23,25 @@ export function commitField(root: HTMLElement | null, stay = true): void {
   if (stay && el.isConnected) el.focus();
 }
 
+/** What an undo step stores for each resource: its bytes, and a script's text. */
+export type Stored = Record<string, { data: Uint8Array; source?: string }>;
+
+/**
+ * The resources that are no longer as a step of an undo history left them:
+ * another view has changed (or deleted) them since, and going back over it
+ * would drop that work. `now` tells what is stored (a script's text as the
+ * author sees it), undefined when it is gone.
+ */
+export function changedSince(left: Stored, now: (key: string) => { data: Uint8Array; source?: string } | undefined): string[] {
+  return Object.keys(left).filter((k) => {
+    const a = left[k];
+    const b = now(k);
+    if (!b) return true;
+    if (a.source !== undefined) return a.source !== b.source;
+    return a.data.length !== b.data.length || a.data.some((v, i) => v !== b.data[i]);
+  });
+}
+
 /** Whether a picker's list (a popover) or a dialog is open: single keys belong to it then. */
 export function popoverOpen(): boolean {
   return !!document.querySelector("[data-popover], dialog[open], [aria-expanded='true'][aria-haspopup]");

@@ -14,6 +14,7 @@
 // `commit` stores a change (this map through onChange, other maps and
 // scripts through writeResource) and records a snapshot pair for undo.
 import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { decodeMap } from "../format/decode";
 import { encodeNpc, encodeSceneObj } from "../format/encode";
 import { assemble } from "../format/gut";
@@ -56,7 +57,8 @@ import { paintLo } from "../format/tiles";
 import { encodeMap } from "../format/encode";
 import { DARK } from "./pixels";
 import { ResourcePicker, entryLabel, type ResValue } from "./ResourcePicker";
-import { useToolKeys, useUndoKeys } from "./undoKeys";
+import { nextIndex } from "./create";
+import { changedSince, useToolKeys, useUndoKeys } from "./undoKeys";
 import type { ViewProps } from "./views";
 import { MiniMap } from "./WorldMap";
 import { framesOf, mapCanvas, spriteFrame } from "./worldArt";
@@ -298,9 +300,22 @@ export function WorldView({ archive, entry, onChange, services }: ViewProps) {
     }
   };
 
+  /** Refuse to go back (or forward) over what another view did since (a script edited in its own tab). */
+  const changedElsewhere = (what: string, left: Snap): boolean => {
+    const keys = changedSince(left, (k) => {
+      const data = k === mapKey ? committed.current : findEntryByKey(archive, k)?.data;
+      return data && { data, source: services.scriptText(k) };
+    });
+    if (!keys.length) return false;
+    const names = keys.map((k) => (k.startsWith("1-") && findEntryByKey(archive, k) ? scriptLabel(k) : describeKey(archive, k)));
+    setError(`Not ${what}: ${names.join(", ")} changed since, outside this view, and that change would be lost.`);
+    setNotice(null);
+    return true;
+  };
   const doUndo = () => {
-    const u = undo.current.pop();
-    if (!u) return;
+    const u = undo.current[undo.current.length - 1];
+    if (!u || changedElsewhere("undone", Object.fromEntries(Object.keys(u.before).map((k) => [k, u.after[k]])))) return;
+    undo.current.pop();
     redo.current.push(u);
     write(u.before);
     setNotice(`Undone: ${u.label}.`);
@@ -308,8 +323,10 @@ export function WorldView({ archive, entry, onChange, services }: ViewProps) {
     bump((n) => n + 1);
   };
   const doRedo = () => {
-    const u = redo.current.pop();
-    if (!u) return;
+    const u = redo.current[redo.current.length - 1];
+    // (a script the step made stays when it is undone: it is still as made then)
+    if (!u || changedElsewhere("redone", Object.fromEntries(Object.keys(u.after).map((k) => [k, u.before[k] ?? u.after[k]])))) return;
+    redo.current.pop();
     undo.current.push(u);
     write(u.after);
     setNotice(`Redone: ${u.label}.`);
@@ -501,7 +518,8 @@ export function WorldView({ archive, entry, onChange, services }: ViewProps) {
   };
   const onStagePointerMove = (e: React.PointerEvent) => {
     if (e.pointerType === "touch" && (touch.tapMove(e) || touch.gesture())) return;
-    onStageMove(e);
+    // (at once: the browser sends the last move together with the release, which reads where it got to)
+    flushSync(() => onStageMove(e));
   };
   const onStagePointerUp = (e: React.PointerEvent) => {
     if (stagePointer.current === e.pointerId) stagePointer.current = null;
@@ -695,8 +713,13 @@ export function WorldView({ archive, entry, onChange, services }: ViewProps) {
 
   /** A new person or object resource with a sprite, when the game has none to pick. */
   const makeCharacter = (kind: 2 | 4, sprite: number, name: string) => {
-    let i = 1;
-    while (findEntry(archive, 3, kind, i) && i < 255) i++;
+    let i: number;
+    try {
+      i = nextIndex(archive, 3, kind);
+    } catch {
+      setError(`This game has 255 ${kind === 2 ? "people" : "objects"} already, the most it can hold.`);
+      return;
+    }
     const data = kind === 2 ? encodeNpc({ index: i, name: name.slice(0, 12) || `Person ${i}`, sprite, facing: 3, step: 1 }) : encodeSceneObj({ index: i, name: name.slice(0, 12) || "Chest", sprite, step: 0 });
     services.writeResource(resKey(3, kind, i), data);
     if (kind === 2) setNpc({ type: 2, index: i });
@@ -741,9 +764,7 @@ export function WorldView({ archive, entry, onChange, services }: ViewProps) {
         const loader = world.maps.get(tKey)?.loadedBy.find((l) => l.start && loadsWhenStarting(modelOf(l.script)!, { type: 1, index: d.target!.index }));
         if (loader) toScript = { key: loader.script, exists: true };
         else {
-          let i = 1;
-          while (findEntry(archive, 1, 1, i) && i < 255) i++;
-          toScript = { key: resKey(1, 1, i), exists: false };
+          toScript = { key: resKey(1, 1, nextIndex(archive, 1, 1)), exists: false };
         }
       }
       const loaders = [...new Set(world.maps.get(mapKey)?.loadedBy.map((l) => l.script) ?? [script])];
@@ -839,6 +860,8 @@ export function WorldView({ archive, entry, onChange, services }: ViewProps) {
           const nx = Math.max(0, Math.min(map.width - 1, x + d[0]));
           const ny = Math.max(0, Math.min(map.height - 1, y + d[1]));
           moveTo(o.what, nx, ny);
+          // (an exit or an arrival is another button once moved: the focus follows it, for the next key)
+          requestAnimationFrame(() => stage.current?.querySelector<HTMLElement>(".w-thing.sel")?.focus());
         }}
       >
         {body}
@@ -1766,7 +1789,7 @@ function SayField({ label, text, onSave }: { label: string; text: string; onSave
   return (
     <label className="w-field">
       <span>{label}</span>
-      <textarea value={v} rows={2} onChange={(e) => setV(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), save())} />
+      <textarea value={v} rows={2} onChange={(e) => setV(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && (e.preventDefault(), save())} />
     </label>
   );
 }

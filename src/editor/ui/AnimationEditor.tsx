@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { decodeImage, decodeSrs, srsDamaged, srsWarnings, type DecodedSrs } from "../format/decode";
 import { encodeImage, encodeSrsParts, type Frame, type SrsFrame } from "../format/encode";
 import type { LibEntry } from "../format/lib";
@@ -281,7 +282,8 @@ function AnimationForm({ entry, onChange }: Props) {
                 const [x, y] = screenPos(e);
                 const nx = Math.max(0, Math.min(255, Math.round(d.fx + x - d.x)));
                 const ny = Math.max(0, Math.min(255, Math.round(d.fy + y - d.y)));
-                setSrs((s) => ({ ...s, frames: s.frames.map((f, k) => (k === sel ? { ...f, x: nx, y: ny } : f)) }));
+                // (at once: the browser sends the last move together with the release, which stores it)
+                flushSync(() => setSrs((s) => ({ ...s, frames: s.frames.map((f, k) => (k === sel ? { ...f, x: nx, y: ny } : f)) })));
               }}
               onPointerUp={() => {
                 const d = drag.current;

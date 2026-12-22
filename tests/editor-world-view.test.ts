@@ -39,6 +39,7 @@ import {
 import { blankProject } from "../src/editor/template/blank";
 import { lanternPath, lanternPathSources } from "../src/editor/template/demo";
 import { silentBell, silentBellSources } from "../src/editor/template/silentBell";
+import { changedSince, type Stored } from "../src/editor/ui/undoKeys";
 import { memorySaves } from "./helpers";
 
 const BELL = () => ({ archive: silentBell(), texts: silentBellSources() as Texts });
@@ -371,5 +372,19 @@ describe("chests with names that run into each other", () => {
     m = addChest(m, { box: 1, name: "Box empty", x: 6, y: 5, at: "end", item: { type: 9, index: 1 }, flag: 1 }).model;
     m = addChest(m, { box: 1, name: "Box", x: 7, y: 5, at: "end", item: { type: 9, index: 1 }, flag: 2 }).model;
     expect(() => assemble(toSource(m))).not.toThrow();
+  });
+});
+
+describe("undo in the World view, after work in another view", () => {
+  const step: Stored = { "1-1-1": { data: new Uint8Array([1, 2]), source: "say 0, \"HI\"" }, "2-1-2": { data: new Uint8Array([5, 6]) } };
+  it("goes back while everything is as the step left it", () => {
+    expect(changedSince(step, (k) => ({ data: step[k].data.slice(), source: step[k].source }))).toEqual([]);
+  });
+  it("is refused for a script edited since in its own tab, which going back would drop", () => {
+    expect(changedSince(step, (k) => (k === "1-1-1" ? { data: step[k].data, source: "say 0, \"HI\"\n; later" } : step[k]))).toEqual(["1-1-1"]);
+  });
+  it("is refused for a map changed since, and for a resource deleted since (it would come back)", () => {
+    expect(changedSince(step, (k) => (k === "2-1-2" ? { data: new Uint8Array([5, 7]) } : step[k]))).toEqual(["2-1-2"]);
+    expect(changedSince(step, (k) => (k === "1-1-1" ? undefined : step[k]))).toEqual(["1-1-1"]);
   });
 });

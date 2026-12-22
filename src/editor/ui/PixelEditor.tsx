@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { decodeImage } from "../format/decode";
 import { encodeImage, type Frame } from "../format/encode";
 import type { LibEntry } from "../format/lib";
@@ -94,6 +95,8 @@ export function PixelEditor({ entry, onChange, hint, shortcuts = true }: Props) 
         redo.current = [];
       }
       setFrames(next);
+      // (an undo, a sheet: there may be fewer frames than the one shown)
+      setCur((c) => Math.min(c, next.length - 1));
       setError(null);
       onChange(bytes);
     } catch (e) {
@@ -135,7 +138,8 @@ export function PixelEditor({ entry, onChange, hint, shortcuts = true }: Props) 
     if (!drawing.current || tool !== "pen") return;
     const [x, y] = at(e);
     const paint = e.buttons === 2 ? (color === 1 ? 0 : 1) : color;
-    setFrames((list) => setPixel(list, x, y, paint));
+    // (at once: the browser sends the last move together with the release, which stores the frames as drawn)
+    flushSync(() => setFrames((list) => setPixel(list, x, y, paint)));
   };
   const up = () => {
     if (!drawing.current) return;

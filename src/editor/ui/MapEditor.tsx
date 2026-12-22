@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { decodeImage, decodeMap, type DecodedMap } from "../format/decode";
 import { encodeMap, type Frame, type MapCell } from "../format/encode";
 import { findEntry, type LibArchive, type LibEntry } from "../format/lib";
@@ -39,6 +40,8 @@ export function MapEditor({ archive, entry, onChange, notes, setNotes }: Props) 
   const [error, setError] = useState<string | null>(null);
   const [paintWalk, setPaintWalk] = useState(true);
   const [hover, setHover] = useState<{ x: number; y: number } | null>(null);
+  /** The name while an input method composes it (pinyin counts as letters: "zhongxin" is too long, 中心 is not). */
+  const [composing, setComposing] = useState<string | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const painting = useRef(false);
   // Undo history of whole-map snapshots. `stroke` holds the map as it was when
@@ -244,6 +247,8 @@ export function MapEditor({ archive, entry, onChange, notes, setNotes }: Props) 
   };
 
   const resize = (w: number, h: number) => {
+    // (the field was only passed through: nothing to undo, and what was undone can still be redone)
+    if (w === map.width && h === map.height) return error ? save(map) : undefined;
     if (!(w >= 9 && w <= 127 && h >= 6 && h <= 127)) {
       setError("Maps must be 9-127 tiles wide and 6-127 tall.");
       return;
@@ -325,7 +330,8 @@ export function MapEditor({ archive, entry, onChange, notes, setNotes }: Props) 
                 if (e.pointerType === "touch" && touch.tapMove(e)) return;
                 const at = cellAt(e);
                 if (at?.x !== hover?.x || at?.y !== hover?.y) setHover(at);
-                if (painting.current && !touch.gesture()) apply(e, false);
+                // (at once: the browser sends the last move together with the release, which stores the map as drawn)
+                if (painting.current && !touch.gesture()) flushSync(() => apply(e, false));
               }}
               onPointerLeave={() => setHover(null)}
               onPointerCancel={(e) => {
@@ -357,10 +363,16 @@ export function MapEditor({ archive, entry, onChange, notes, setNotes }: Props) 
           <label className="field">
             Name
             <input
-              value={map.name}
+              value={composing ?? map.name}
               maxLength={12}
               onChange={(e) => {
+                if ((e.nativeEvent as InputEvent).isComposing) return setComposing(e.target.value);
                 if (textCells(e.target.value) <= 12) commit({ ...map, name: e.target.value }, "name");
+              }}
+              onCompositionEnd={(e) => {
+                setComposing(null);
+                const name = e.currentTarget.value;
+                if (name !== map.name && textCells(name) <= 12) commit({ ...map, name }, "name");
               }}
             />
           </label>
