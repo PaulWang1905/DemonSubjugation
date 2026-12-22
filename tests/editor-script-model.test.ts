@@ -458,3 +458,13 @@ describe("edits", () => {
     expect(() => assemble(toSource(r.model))).not.toThrow();
   });
 });
+
+describe("text with \\xHH bytes", () => {
+  it("keeps them as bytes when the text is changed", () => {
+    const m = parseScript('.events 0\n  say 0, "a\\x01b"\n  say 0, "c"\n');
+    const edited = setOperand(m, m.steps[1].id, 1, `${(m.steps[1] as InstructionStep).values[1]} more`);
+    expect(edited.steps[1].text).toBe('  say 0, "a\\x01b more"');
+    // (typed into a text that had none, it is what the player reads)
+    expect(setOperand(m, m.steps[2].id, 1, "\\x01").steps[2].text).toBe('  say 0, "\\\\x01"');
+  });
+});

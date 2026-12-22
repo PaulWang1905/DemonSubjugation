@@ -263,6 +263,8 @@ function disassembleUncached(data: Uint8Array): string {
     p += d.size;
   }
   const starts = new Set(ins.map((d) => d.offset));
+  // a jump to just past the last instruction (`goto @end` with `@end:` as the last line)
+  if (rawFrom < 0) starts.add(code.length);
 
   // Labels for every jump target that lands on an instruction.
   const labels = new Map<number, string>();
@@ -289,7 +291,8 @@ function disassembleUncached(data: Uint8Array): string {
   out.push(`.gut ${g.type} ${g.index}`);
   const nul = g.header.indexOf(0);
   const descEnd = nul === -1 ? g.header.length : nul;
-  if (g.header.subarray(descEnd).every((b) => b === 0)) out.push(`.desc ${quoteBytes(g.header.subarray(0, descEnd))}`);
+  // (a description that fills all 22 bytes, with no NUL, does not fit .desc: the assembler keeps room for one)
+  if (nul !== -1 && g.header.subarray(descEnd).every((b) => b === 0)) out.push(`.desc ${quoteBytes(g.header.subarray(0, descEnd))}`);
   else out.push(`.header x"${[...g.header].map(hex2).join("")}"`);
   out.push(`.events ${g.events.length}`);
   g.events.forEach((addr, i) => {
@@ -311,6 +314,8 @@ function disassembleUncached(data: Uint8Array): string {
     });
     out.push(parts.length ? `  ${d.op.name} ${parts.join(", ")}` : `  ${d.op.name}`);
   }
+  const end = labels.get(code.length);
+  if (end) out.push(`@${end}:`);
   if (rawFrom >= 0) {
     out.push(`  ; ${code.length - rawFrom} undecodable byte(s) (opcode ${code[rawFrom]}) kept as raw data`);
     out.push(`  .raw x"${[...code.subarray(rawFrom)].map(hex2).join("")}"`);

@@ -267,11 +267,9 @@ export function readField(b: Uint8Array, f: Field): number | string {
 
 /** Return a copy of `b` with field `f` set to `v`; throws with a readable message on bad input. */
 export function writeField(b: Uint8Array, f: Field, v: number | string): Uint8Array {
-  const out = b.length >= f.at + 2 ? b.slice() : (() => {
-    const c = new Uint8Array(f.at + (f.kind === "str" ? f.max : 2));
-    c.set(b);
-    return c;
-  })();
+  // (a record too short for the field grows to hold it; one that holds it keeps its length)
+  const out = new Uint8Array(Math.max(b.length, f.at + (f.kind === "str" ? f.max : f.kind === "u16" || f.kind === "s16" ? 2 : 1)));
+  out.set(b);
   const at = f.at;
   const num = (lo: number, hi: number): number => {
     const n = Number(v);

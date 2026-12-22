@@ -363,3 +363,13 @@ describe("the world map", () => {
     expect(bw).toMatchObject({ cols: 1, rows: 1, edges: [] });
   });
 });
+
+describe("chests with names that run into each other", () => {
+  it("get labels of their own", () => {
+    let m = parseScript(".gut 1 1\n.events 40\n@start:\n  callback\n");
+    m = addChest(m, { box: 1, name: "Box empty", x: 5, y: 5, at: "end", item: null, flag: 1 }).model;
+    m = addChest(m, { box: 1, name: "Box empty", x: 6, y: 5, at: "end", item: { type: 9, index: 1 }, flag: 1 }).model;
+    m = addChest(m, { box: 1, name: "Box", x: 7, y: 5, at: "end", item: { type: 9, index: 1 }, flag: 2 }).model;
+    expect(() => assemble(toSource(m))).not.toThrow();
+  });
+});

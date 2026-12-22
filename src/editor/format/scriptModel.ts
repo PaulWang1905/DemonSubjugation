@@ -1030,7 +1030,8 @@ export function setOperand(model: ScriptModel, id: number, k: number, value: Ope
   const arg = s.args[k];
   let text: string;
   if (kind === "addr") text = typeof value === "number" ? `#${value}` : `@${value}`;
-  else if (kind === "str") text = quoteText(String(value));
+  // (bytes the text had as \xHH are \xHH in the value too: escapes, not a backslash to show)
+  else if (kind === "str") text = arg.kind === "str" && arg.rawBytes ? quoteText(String(value)).replace(/\\\\(?=x[0-9a-fA-F]{2})/g, "\\") : quoteText(String(value));
   else {
     if (typeof value !== "number" || !Number.isInteger(value)) throw new Error(`operand ${k} of ${s.op.name} is a number`);
     text = String(value);

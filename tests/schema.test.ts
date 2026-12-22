@@ -74,3 +74,16 @@ describe("form fields", () => {
     expect([lc.maxLevel, lc.getMaxHP(4), lc.getHP(4), lc.getNextLevelExp(2)]).toEqual([4, 99, 99, 20]);
   });
 });
+
+describe("writing a field", () => {
+  it("does not lengthen a record whose last byte it is", () => {
+    const b = encodeMonster({ index: 1, name: "Rat", sprite: 1, level: 1, maxHP: 5, attack: 1, defend: 1, speed: 1, money: 1, exp: 1 });
+    const out = writeField(b, field(3, 3, "chain"), 7);
+    expect([out.length, out[0x2f]]).toEqual([b.length, 7]);
+  });
+
+  it("makes a short record long enough for the whole name", () => {
+    const out = writeField(new Uint8Array(9), field(4, 1, "name"), "FIREBALL");
+    expect(readField(out, field(4, 1, "name"))).toBe("FIREBALL");
+  });
+});

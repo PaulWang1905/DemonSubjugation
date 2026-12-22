@@ -77,3 +77,22 @@ describe("demo script sources", () => {
     }
   });
 });
+
+describe("disassembled scripts assemble again", () => {
+  it("when the name fills all 22 bytes (no room for a NUL)", () => {
+    const bin = assemble(SRC);
+    bin.fill(0x41, 2, 0x18);
+    const text = disassemble(bin);
+    expect(text).toContain(".header x\"4141");
+    expect([...assemble(text)]).toEqual([...bin]);
+  });
+
+  it("a jump to the script's end stays there when lines are added before it", () => {
+    const bin = assemble('.gut 1 1\n.events 1\n.event 1 @end\n@a:\n  if 1, @end\n  say 0, "Hi"\n@end:\n');
+    const text = disassemble(bin);
+    expect([...assemble(text)]).toEqual([...bin]);
+    const g = parseGut(assemble(text.replace("  say 0", "  setevent 9\n  say 0")));
+    expect(g.events[0]).toBe(5 + g.code.length);
+    expect(g.code[3] | (g.code[4] << 8)).toBe(5 + g.code.length);
+  });
+});

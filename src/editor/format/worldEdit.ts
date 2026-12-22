@@ -421,7 +421,7 @@ export function addChest(
     const body = [instructionLine("message", [wrapMessage(collapse(o.text || `It's a ${o.name.toLowerCase() || "thing"}.`))]), "  callback"];
     return addPlacement(model, { kind: "object", resource: o.box, x: o.x, y: o.y, id, label: base, body, at: o.at });
   }
-  const empty = `${base}_empty`;
+  const empty = uniqueLabel(model, `${base}_empty`);
   const body = [
     instructionLine("if", [o.flag, empty]),
     instructionLine("boxopen", [id]),
