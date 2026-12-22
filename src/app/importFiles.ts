@@ -74,13 +74,18 @@ function hexToBytes(hex: string): Uint8Array {
   return out;
 }
 
+/** Whether an unnamed file can be HZK16: of its size, in whole characters (32 bytes), the first the full-width space (blank). */
+function looksLikeHzk16(data: Uint8Array): boolean {
+  return data.length >= 200_000 && data.length <= 300_000 && data.length % 32 === 0 && data.subarray(0, 32).every((b) => b === 0);
+}
+
 function classify(name: string, data: Uint8Array, errors: string[]): Imported | null {
   const region = regionOf(name);
   if (region && data.length === REGION_SIZE) return { kind: "firmware", region, fileName: name, data };
   if (isGam(data)) return { kind: "program", name: gamTitle(data) || gamInfo(data).name || name.replace(/\.gam$/i, ""), fileName: name, data };
   const upper = name.toUpperCase();
   const base = upper.replace(/\.(BIN|DAT)$/, "");
-  if (base === "HZK16" || (data.length >= 200_000 && data.length <= 300_000 && !looksLikeLib(data))) {
+  if (base === "HZK16" || looksLikeHzk16(data)) {
     return { kind: "font", font: "HZK16", data };
   }
   if (base === "ASC16" || (data.length === ASC16_SIZE && !looksLikeLib(data))) {
