@@ -435,6 +435,7 @@ export function Player({ game, fonts, onExit, backTo = "library", names }: Props
           <select
             value={uiLang}
             onChange={(e) => {
+              if (running && !confirm(pt.menuLanguageRestarts)) return;
               setUiLang(e.target.value as UiLanguage | "auto");
               setPref("uiLanguage", e.target.value);
             }}

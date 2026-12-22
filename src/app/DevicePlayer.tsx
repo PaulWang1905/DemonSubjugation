@@ -608,12 +608,14 @@ export function DevicePlayer({ game, os: wanted, onExit }: Props) {
   };
   const importSaves = async (file: File | undefined) => {
     if (!file) return;
-    let device: Awaited<ReturnType<typeof importDevice>>["device"];
+    let read: Awaited<ReturnType<typeof importDevice>>;
     try {
-      device = (await importDevice(id, file)).device;
+      read = await importDevice(id, file);
     } catch {
       return setNotice(dt.saves.notAFile);
     }
+    const { device, game: from } = read;
+    if (!confirm(dt.saves.importReplaces(from))) return;
     const playing = deviceRef.current;
     try {
       // the device in play is replaced, not saved over the file's
