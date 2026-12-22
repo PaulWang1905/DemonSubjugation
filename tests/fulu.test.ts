@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { Key } from "../src/bbk/keys";
 import { CPU_HZ } from "../src/bbk/machine";
+import { FuluDevice } from "../src/fulu/device";
 import { FAR_CALL, Fulu } from "../src/fulu/fulu";
 import { FUNCTIONS } from "../src/fulu/os";
 
@@ -222,6 +223,43 @@ describe("Fulu", () => {
         keys(fulu, Key.down, Key.down, Key.enter);
         expect(result(fulu)).toEqual(["The program ended", 3, 0x17bb]);
       });
+    }
+  });
+
+  it("a message box goes on in a state saved at any moment, also as a timer's tick wakes it", () => {
+    const far = (entry: number) => [0xa2, entry & 0xff, 0x86, 0x26, 0xa2, entry >> 8, 0x86, 0x27, 0x20, 0xf6, 0xd2];
+    const args = (...bytes: number[]) => bytes.flatMap((v, i) => [0xa9, v, 0x8d, i, 0x17]); // to the software stack, at $1700
+    const g = program(
+      [
+        0xa9, 0x00, 0x85, 0x28, 0xa9, 0x17, 0x85, 0x29,
+        ...args(0x00, 0x40, 0x00, 0x20, 0, 0), ...far(0xe944), // the heap: $2000 bytes at $4000
+        0xa9, 50, ...far(0xe7b2), // SysTimer1Open(50)
+        ...args(0x00, 0x90, 100, 0), ...far(0xe953), // GuiMsgBox("HELLO", 100 ticks)
+        0x8d, 0x00, 0x30, ...far(0xe7b8), 0x8d, 0x01, 0x30, // [$3000] = what it returned, [$3001] = the timer's period
+        0x60,
+      ],
+      [],
+      [...new TextEncoder().encode("HELLO")],
+    );
+    const make = () => new FuluDevice({ hzk16: new Uint8Array(0), asc16: new Uint8Array(4096).fill(0x55) });
+    const d = make();
+    d.launch(d.install(g)!);
+    /** The program run to its end: how it ended, the box's result, the timer's period, and whether the screen is blank again (but the status icons' bits). */
+    const end = (x: FuluDevice) => {
+      const ram = x.machine.ram;
+      x.machine.run(4 * CPU_HZ);
+      return [x.stopped, ram[0x3000], ram[0x3001], ram.subarray(0x413, 0x1001).every((v) => !(v & 0xfe))];
+    };
+    const states = Array.from({ length: 50 }, () => (d.machine.run(CPU_HZ / 60), d.machine.saveState()));
+    expect(d.fulu.waiting).toBe(true);
+    const expected = ["The program ended", 1, 50, true];
+    expect(end(d)).toEqual(expected);
+    for (const st of states) {
+      const again = make();
+      again.machine.flash.data.set(d.machine.flash.data);
+      again.machine.loadState(st);
+      again.resumed();
+      expect(end(again)).toEqual(expected);
     }
   });
 

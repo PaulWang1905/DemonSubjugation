@@ -54,6 +54,8 @@ export interface MachineState {
   ticks: { next: number; rtc: number };
   clock: number;
   flash: FlashState;
+  /** Fulu's (see osWaiting); not in states saved before it was kept. */
+  osWaiting?: boolean;
 }
 
 // what a write to a bank does
@@ -65,6 +67,8 @@ export class Machine implements Bus {
   readonly cpu: Cpu;
   /** CPU cycles since power-on. */
   clock = 0;
+  /** With Fulu for the OS: whether the OS function the program is in is waiting, to be asked again (Fulu.waiting). */
+  osWaiting = false;
 
   private readonly roms: Partial<Record<string, Uint8Array>>;
   private readonly bank = new Uint16Array(16); // physical page of each CPU bank
@@ -100,6 +104,7 @@ export class Machine implements Bus {
     this.mapAll();
     this.timer.fill(0);
     this.keys.length = 0;
+    this.osWaiting = false;
     this.cpu.reset(RESET_VECTOR);
   }
 
@@ -114,6 +119,7 @@ export class Machine implements Bus {
       ticks: { next: this.nextTick, rtc: this.rtcTicks },
       clock: this.clock,
       flash: this.flash.saveState(),
+      osWaiting: this.osWaiting,
     };
   }
 
@@ -126,6 +132,7 @@ export class Machine implements Bus {
     ({ next: this.nextTick, rtc: this.rtcTicks } = st.ticks);
     this.clock = this.due = st.clock;
     this.flash.loadState(st.flash);
+    this.osWaiting = st.osWaiting ?? false;
     this.keys.length = 0;
     this.mapAll();
   }

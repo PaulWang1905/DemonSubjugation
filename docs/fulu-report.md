@@ -386,8 +386,10 @@ timer 1, the event flags, the heap's block headers, the message queue, the
 keyboard state and the file system's records all live at the OS's own
 addresses (Appendix A). So the emulator's saved state (RAM, registers,
 banks, timers, flash) also captures Fulu's whole state. The only extra
-needed on resume is whether the CPU is halted inside a waiting call
-(`FuluDevice.resumed`: waiting = PC == `$D2F6` and SYSCON bit 3 set).
+needed on resume is whether the program is inside a waiting call
+(`Machine.osWaiting`, saved with the rest; in states saved before it was,
+`FuluDevice.resumed` takes PC == `$D2F6` and SYSCON bit 3 set for it, which
+misses a state saved just as an interrupt woke the CPU).
 
 ### 5.4 Waiting and resuming
 

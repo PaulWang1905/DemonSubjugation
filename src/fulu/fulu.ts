@@ -146,8 +146,13 @@ export class Fulu {
   private entered: { kind: "call" | "routine" | "interrupt"; s: number; sp: number } | null = null;
   /** Whether the OS function being answered is asked again after waiting (its loop on the device went round). */
   retrying = false;
-  /** Whether the last OS function answered is waiting to be asked again. */
-  waiting = false;
+  /** Whether the last OS function answered is waiting to be asked again (kept with the machine's state). */
+  get waiting(): boolean {
+    return this.machine.osWaiting;
+  }
+  set waiting(on: boolean) {
+    this.machine.osWaiting = on;
+  }
   /** Text typed with the computer's or phone's input method, as messages still to give the program (type 3 a hanzi's GB2312 code, type 2 an ASCII character). */
   private typed: [number, number][] = [];
   /** Called before each far call the OS makes to another of its functions (for checking Fulu: interrupts can come between them). */

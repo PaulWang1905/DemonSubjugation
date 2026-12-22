@@ -39,12 +39,13 @@ export class FuluDevice {
 
   /**
    * After the machine is restored from a saved state: an OS function that
-   * was waiting (the CPU halted at the far call) is asked again when it wakes.
+   * was waiting is asked again when it wakes. (States saved before the
+   * machine kept that: it was if the CPU is halted at the far call.)
    */
   resumed(): void {
     const m = this.machine;
     this.fulu.clearStop();
-    this.fulu.waiting = m.cpu.pc === FAR_CALL && (m.ram[0x200] & 0x08) !== 0;
+    this.fulu.waiting ||= m.cpu.pc === FAR_CALL && (m.ram[0x200] & 0x08) !== 0;
   }
 
   press(key: number): void {
