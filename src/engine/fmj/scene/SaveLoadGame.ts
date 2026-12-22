@@ -3,9 +3,13 @@ import { NPC } from "../characters/NPC";
 import { Player } from "../characters/Player";
 import { SceneObj } from "../characters/SceneObj";
 import { Combat } from "../combat/Combat";
+import { Global } from "../Global";
 import type { ScriptProcess } from "../script/ScriptProcess";
 import type { Game } from "../views/BaseScreen";
 import { readArray, writeArray, type ObjectInput, type ObjectOutput } from "../../java";
+
+/** Marks the block after the device switches (older saves end before it), see writeRest. */
+const REST_MARK = 0x4645;
 
 export const SaveLoadGame = {
   /** Start a new game (true) or continue from the loaded save (false). */
@@ -21,6 +25,7 @@ export const SaveLoadGame = {
   NpcObjs: [] as NPC[],
   scriptProcess: null as ScriptProcess | null,
 
+  /** Everything a save sets here, as a new game starts with it. */
   reset(): void {
     SaveLoadGame.startNewGame = true;
     SaveLoadGame.MapType = 1;
@@ -59,6 +64,30 @@ export const SaveLoadGame = {
       }
     });
     Combat.write(out);
+  },
+
+  /**
+   * What the layout above has no room for: the money and the event timer (in
+   * ms) in full (it keeps their low 16 bits) and whether saving is off
+   * (DISABLESAVE). The device saves all three (bytes 0x1C-0x1F, 0x64-0x67).
+   */
+  writeRest(game: Game, out: ObjectOutput): void {
+    const p = game.mainScene.scriptProcess;
+    out.writeInt(REST_MARK);
+    out.writeLong(Player.sMoney);
+    out.writeLong(p.timer);
+    out.writeLong(p.timerCounter);
+    out.writeBoolean(Global.disableSave);
+  },
+
+  readRest(coder: ObjectInput): void {
+    Global.disableSave = false;
+    if (coder.remaining() < 15 || coder.readInt() !== REST_MARK) return;
+    Player.sMoney = coder.readLong();
+    const p = SaveLoadGame.scriptProcess!;
+    p.timer = coder.readLong();
+    p.timerCounter = coder.readLong();
+    Global.disableSave = coder.readBoolean();
   },
 
   read(game: Game, coder: ObjectInput): void {

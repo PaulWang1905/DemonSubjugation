@@ -1,4 +1,6 @@
 // Port of fmj/views/ScreenSaveLoadGame.kt
+import { Player } from "../characters/Player";
+import { Combat } from "../combat/Combat";
 import { DeviceFlags } from "../config/DeviceFlags";
 import { Global, ScreenViewType } from "../Global";
 import { T } from "../i18n";
@@ -125,10 +127,43 @@ export class ScreenSaveLoadGame extends BaseScreen {
 
   private loadGame(file: File): void {
     const ioIn = objectInputOf(file);
-    SaveLoadGame.read(this.game, ioIn);
-    ScriptResources.read(ioIn);
-    DeviceFlags.read(ioIn);
+    const restore = this.keepGame();
+    try {
+      SaveLoadGame.read(this.game, ioIn);
+      ScriptResources.read(ioIn);
+      DeviceFlags.read(ioIn);
+      SaveLoadGame.readRest(ioIn);
+    } catch (e) {
+      restore();
+      throw e;
+    }
     ioIn.close();
+  }
+
+  /** What reading a save changes, to put back when the save cannot be read: the game being played goes on. */
+  private keepGame(): () => void {
+    const scene = { ...SaveLoadGame };
+    const players = [...this.game.playerList];
+    const { sMoney, sGoodsList } = Player;
+    const equip = [...sGoodsList.equipList];
+    const goods = [...sGoodsList.goodsList];
+    const events = [...ScriptResources.globalEvents];
+    const variables = ScriptResources.variables.slice();
+    const flags = { ...DeviceFlags };
+    const noSave = Global.disableSave;
+    const fights = Combat.keep();
+    return () => {
+      Object.assign(SaveLoadGame, scene);
+      this.game.playerList.splice(0, Infinity, ...players);
+      Player.sMoney = sMoney;
+      sGoodsList.equipList.splice(0, Infinity, ...equip);
+      sGoodsList.goodsList.splice(0, Infinity, ...goods);
+      ScriptResources.globalEvents.splice(0, Infinity, ...events);
+      ScriptResources.variables.set(variables);
+      Object.assign(DeviceFlags, flags);
+      Global.disableSave = noSave;
+      fights();
+    };
   }
 
   saveGame(file: File): void {
@@ -136,6 +171,7 @@ export class ScreenSaveLoadGame extends BaseScreen {
     SaveLoadGame.write(this.game, o);
     ScriptResources.write(o);
     DeviceFlags.write(o);
+    SaveLoadGame.writeRest(this.game, o);
     o.close();
   }
 }

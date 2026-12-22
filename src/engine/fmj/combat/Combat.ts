@@ -683,9 +683,19 @@ export class Combat extends BaseScreen implements CombatUICallBack {
     }
   }
 
+  /** The fights as they are now; the function returned puts them back (a save that cannot be read). */
+  static keep(): () => void {
+    const kept = [sIsEnable, sIsFighting, sInstance, sInstanceBk, sIsRandomFight] as const;
+    return () => void ([sIsEnable, sIsFighting, sInstance, sInstanceBk, sIsRandomFight] = kept);
+  }
+
   static read(parent: GameNode, coder: ObjectInput): void {
-    sIsEnable = coder.readBoolean();
-    if (sIsEnable) {
+    // (nothing of the fights before loading: FIGHTENABLE would bring them back)
+    sIsEnable = false;
+    sIsFighting = false;
+    sInstance = null;
+    sInstanceBk = null;
+    if (coder.readBoolean()) {
       const monsterType = coder.readIntArray();
       const scrb = coder.readInt();
       const scrl = coder.readInt();

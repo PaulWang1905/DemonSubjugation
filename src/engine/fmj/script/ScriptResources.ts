@@ -15,8 +15,10 @@ export const ScriptResources = {
     for (let i = 0; i <= 199; i++) ScriptResources.variables[i] = 0;
   },
 
+  /** (all of them: scripts can also set 0 and numbers past 2400, which no save keeps) */
   initGlobalEvents(): void {
-    for (let i = 1; i <= 2400; i++) ScriptResources.globalEvents[i] = false;
+    ScriptResources.globalEvents.length = 2401;
+    ScriptResources.globalEvents.fill(false);
   },
 
   setEvent(num: number): void {
@@ -33,6 +35,7 @@ export const ScriptResources = {
   },
 
   read(coder: ObjectInput): void {
+    ScriptResources.initGlobalEvents();
     for (let i = 1; i <= 2400; i++) ScriptResources.globalEvents[i] = coder.readBoolean();
     for (let i = 0; i <= 239; i++) ScriptResources.variables[i] = coder.readInt();
   },

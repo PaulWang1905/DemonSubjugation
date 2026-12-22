@@ -50,6 +50,9 @@ export class ScreenMainGame extends BaseScreen {
       Combat.FightDisable();
       ScriptResources.initGlobalVar();
       ScriptResources.initGlobalEvents();
+      // (nothing of a game played before this one: its place, its scene's name, its DISABLESAVE)
+      SaveLoadGame.reset();
+      Global.disableSave = false;
       SaveLoadGame.NpcObjs = this.mNPCObj;
       this.playerList.length = 0;
       Player.sGoodsList.clear();
@@ -59,6 +62,7 @@ export class ScreenMainGame extends BaseScreen {
       this.scriptProcess.start();
     } else {
       this.loadMap(SaveLoadGame.MapType, SaveLoadGame.MapIndex, SaveLoadGame.MapScreenX, SaveLoadGame.MapScreenY);
+      this._sceneName = SaveLoadGame.SceneName;
       this.mNPCObj = SaveLoadGame.NpcObjs;
       for (const n of this.mNPCObj) if (!n.isEmpty) n.setICanWalk(this.mCanWalk);
       // fmj.kt threw "存档读取出错" here; a save made before the party
