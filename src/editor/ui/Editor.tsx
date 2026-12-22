@@ -5,11 +5,11 @@
 // what each resource looks like is up to its views (views.tsx).
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { inspectDatLib } from "../../engine";
-import { deleteProject, getProject, listProjects, putProject, type StoredProject } from "../../storage/db";
+import { deleteProject, getProject, listProjects, type StoredProject } from "../../storage/db";
 import { AsmError, assemble, scriptSource } from "../format/gut";
 import { checkProject, checkProjectSliced, describeEntry, peekProblems, problemSummary, type Problem } from "../format/validate";
 import { HelpDialog, ProblemsDialog } from "./EditorDialogs";
-import { typing } from "./undoKeys";
+import { commitField, typing } from "./undoKeys";
 import { findEntry, putEntry, readLib, removeEntry, writeLib, type LibArchive, type LibEntry } from "../format/lib";
 import { blankProject, blankSources } from "../template/blank";
 import { fileTitle, logoAfterRename, logoEntry, LOGO_KEY } from "../template/titleLogo";
@@ -46,6 +46,7 @@ import { HomeQuickActions } from "./HomeStarter";
 import { StoryFlags } from "./StoryFlags";
 import { WIZARDS, WizardDialog, WizardToast, type WizardInit, type WizardKind } from "./Wizards";
 // (opening a project behind a loading screen)
+import { ProjectSaver } from "./projectSave";
 import { LoadingScreen } from "../../app/Loading";
 import { Cancelled, nextFrame } from "../../app/slices";
 import { loadSteps, prepareProject, type LoadState } from "./prepareProject";
@@ -160,6 +161,11 @@ export function Editor({ onPlaytest, project, onProject, onProjectName }: Props)
   const [exporting, setExporting] = useState(false);
   const [version, setVersion] = useState(0);
   const saveTimer = useRef<number | null>(null);
+  const saver = useRef(new ProjectSaver(newId));
+  // the project as it should be stored, until it is (null: all is saved)
+  const unsaved = useRef<Open | null>(null);
+  // this tab's copy got an id of its own (projectSave.ts): the address follows it, once
+  const newAddress = useRef<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
   // Script text typed but not applied, by resource key (kept when its tab
   // closes); `dirty` lists the keys for the sidebar and the tabs.
@@ -206,23 +212,33 @@ export function Editor({ onPlaytest, project, onProject, onProjectName }: Props)
     void refresh();
   }, [refresh]);
 
+  /** Store the project after a short pause, or now: resolves to whether it is stored. `last`: the page is closing. */
   const persist = useCallback(
-    (o: Open, immediate = false) => {
+    (o: Open, immediate = false, last = false): Promise<boolean> => {
       const run = async () => {
         saveTimer.current = null;
         try {
           const bytes = writeLib(o.archive);
-          await putProject({ id: o.id, name: o.name, updatedAt: Date.now(), data: bytes.buffer as ArrayBuffer, sources: o.sources, notes: o.notes });
+          const to = await saver.current.save({ id: o.id, name: o.name, data: bytes.buffer as ArrayBuffer, sources: o.sources, notes: o.notes }, last);
+          if (unsaved.current === o) unsaved.current = null;
           setStatus({ text: `Saved ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`, kind: "saved" });
+          if (to.name !== o.name) {
+            newAddress.current = to.id;
+            setCur((c) => (c && c.id === o.id ? { ...c, ...to } : c));
+            alert(`“${o.name}” was changed in another tab since it was opened here. To keep both, what this tab has is now a project of its own: “${to.name}”.`);
+          }
           void refresh();
+          return true;
         } catch (e) {
           setStatus({ text: `Not saved: ${(e as Error).message}`, kind: "error" });
+          return false;
         }
       };
+      unsaved.current = o;
       if (saveTimer.current) clearTimeout(saveTimer.current);
       setStatus({ text: "Saving…", kind: "saving" });
-      if (immediate) void run();
-      else saveTimer.current = window.setTimeout(run, 600);
+      if (immediate) return run();
+      return new Promise((done) => (saveTimer.current = window.setTimeout(() => done(run()), 600)));
     },
     [refresh],
   );
@@ -287,7 +303,7 @@ export function Editor({ onPlaytest, project, onProject, onProjectName }: Props)
       if (!alive()) return;
       setLoading(null);
       show(o);
-      if (opts.fresh) persist(o, true);
+      if (opts.fresh) void persist(o, true);
       else setStatus(null);
     } catch (e) {
       if (e instanceof Cancelled || !alive()) return;
@@ -332,7 +348,16 @@ export function Editor({ onPlaytest, project, onProject, onProjectName }: Props)
     void load(
       `Opening ${p.name}…`,
       ["Reading the project from this browser"],
-      () => ({ id: p.id, name: p.name, archive: readLib(new Uint8Array(p.data)), sources: p.sources ?? {}, notes: normalizeNotes(p.notes) }),
+      async () => {
+        // (as it is stored now: another tab may have changed it since the list was read)
+        const s = await getProject(p.id);
+        if (!s) {
+          void refresh();
+          throw new Error("it is no longer in this browser");
+        }
+        saver.current.opened(s);
+        return { id: s.id, name: s.name, archive: readLib(new Uint8Array(s.data)), sources: s.sources ?? {}, notes: normalizeNotes(s.notes) };
+      },
       { fresh: false, failed: (m) => `Could not open project: ${m}` },
     );
 
@@ -591,7 +616,8 @@ export function Editor({ onPlaytest, project, onProject, onProjectName }: Props)
     const key = keyOf(e);
     const { [key]: _gone, ...sources } = cur.sources;
     setDraft(key, null);
-    const next = { ...cur, sources };
+    // (a new archive object, as after every change: the pickers read their lists again)
+    const next = { ...cur, sources, archive: { ...cur.archive } };
     setCur(next);
     setWs((s) => closeTab(s, key));
     setRecents((r) => r.filter((x) => x !== `res:${key}`));
@@ -715,10 +741,18 @@ export function Editor({ onPlaytest, project, onProject, onProjectName }: Props)
       onProject?.(cur.id);
       return;
     }
-    resetDrafts();
-    persist(next, true);
-    setCur(null);
-    if (follow !== false) onProject?.(null);
+    const leave = () => {
+      resetDrafts();
+      unsaved.current = null;
+      setCur(null);
+      if (follow !== false) onProject?.(null);
+    };
+    // (nothing changed: nothing to store, and another tab's work is not written over)
+    if (!unsaved.current) return leave();
+    void persist(next, true).then((ok) => {
+      if (ok || confirm("This project could not be saved in this browser (its storage may be full).\n\nLeave anyway? The changes since it was last saved will be lost. To keep them, stay and use Export.")) leave();
+      else onProject?.(cur.id);
+    });
   };
 
   // The address names the project to show (/editor/<id>), or the projects
@@ -731,7 +765,19 @@ export function Editor({ onPlaytest, project, onProject, onProjectName }: Props)
       following.current = null;
       return;
     }
-    if (curId) return backToProjects(false);
+    if (curId && newAddress.current === curId) {
+      newAddress.current = null;
+      onProject?.(curId);
+      return;
+    }
+    if (curId) {
+      // (what is typed in a field counts: leave it, and close the project with it stored)
+      const t = window.setTimeout(() => {
+        commitField(root.current, false);
+        latest.current.backToProjects(false);
+      }, 0);
+      return () => clearTimeout(t);
+    }
     if (!project || following.current === project) return;
     following.current = project;
     void getProject(project).then(
@@ -773,7 +819,7 @@ export function Editor({ onPlaytest, project, onProject, onProjectName }: Props)
           keywords: `new add create make ${o.label} ${o.group}`,
           run: () => create(o.what),
         })),
-        { id: "save", label: "Save now", detail: "Ctrl+S", run: () => persist(cur, true) },
+        { id: "save", label: "Save now", detail: "Ctrl+S", run: () => void persist(cur, true) },
         { id: "close", label: "Close tab", detail: "Ctrl+W · Alt+W", run: () => close(ws.active) },
         {
           id: "filter",
@@ -802,8 +848,8 @@ export function Editor({ onPlaytest, project, onProject, onProjectName }: Props)
 
   // --- keyboard shortcuts for the whole editor ------------------------------------------
 
-  const latest = useRef({ cur, persist, playtest });
-  latest.current = { cur, persist, playtest };
+  const latest = useRef({ cur, persist, playtest, backToProjects });
+  latest.current = { cur, persist, playtest, backToProjects };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const { cur: o } = latest.current;
@@ -815,19 +861,23 @@ export function Editor({ onPlaytest, project, onProject, onProjectName }: Props)
         // (a script view handles it itself: it applies the script, which saves)
         if (e.defaultPrevented) return;
         e.preventDefault();
-        latest.current.persist(o, true);
+        commitField(root.current);
+        void latest.current.persist(latest.current.cur ?? o, true);
       } else if (mod && e.key === "Enter") {
         e.preventDefault();
+        commitField(root.current);
         latest.current.playtest();
       } else if (mod && k === "p") {
         e.preventDefault();
         setPalette(e.shiftKey ? ">" : "");
       } else if ((mod && !e.shiftKey && k === "w") || (e.altKey && !mod && (k === "w" || e.code === "KeyW"))) {
         e.preventDefault();
+        commitField(root.current, false);
         setWs((s) => closeTab(s, s.active));
       } else if ((e.ctrlKey && e.key === "Tab") || (e.altKey && !mod && (e.code === "BracketRight" || e.code === "BracketLeft"))) {
         e.preventDefault();
         const back = e.key === "Tab" ? e.shiftKey : e.code === "BracketLeft";
+        commitField(root.current, false);
         setWs((s) => cycleTab(s, back ? -1 : 1));
       } else if ((mod && k === "k") || (e.key === "/" && !typing(e))) {
         e.preventDefault();
@@ -845,9 +895,10 @@ export function Editor({ onPlaytest, project, onProject, onProjectName }: Props)
   // closing the page with work not saved yet: save it, and ask
   useEffect(() => {
     const onLeave = (e: BeforeUnloadEvent) => {
+      commitField(root.current);
       const { cur: o } = latest.current;
-      const pending = saveTimer.current !== null;
-      if (o && pending) latest.current.persist(o, true);
+      const pending = unsaved.current !== null;
+      if (o && pending) void latest.current.persist(o, true, true);
       if (pending || Object.keys(drafts.current).length) {
         e.preventDefault();
         e.returnValue = "";

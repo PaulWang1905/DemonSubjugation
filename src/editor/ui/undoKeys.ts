@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from "react";
+import { flushSync } from "react-dom";
 
 const field = (t: Element | null): boolean => {
   const h = t as HTMLElement | null;
@@ -8,6 +9,18 @@ const field = (t: Element | null): boolean => {
 /** Whether a key press went to a text field (which keeps its own keys): the event's target or the focused element. */
 export function typing(e: KeyboardEvent): boolean {
   return field(e.target as Element | null) || field(document.activeElement);
+}
+
+/**
+ * A field in the editor stores what was typed when it is left. A shortcut
+ * (save, playtest, close the tab) or closing the page does not leave it: do
+ * so now, and go back to it (`stay`) for more typing.
+ */
+export function commitField(root: HTMLElement | null, stay = true): void {
+  const el = document.activeElement as HTMLElement | null;
+  if (!el || !root?.contains(el) || (el.tagName !== "INPUT" && el.tagName !== "TEXTAREA")) return;
+  flushSync(() => el.blur());
+  if (stay && el.isConnected) el.focus();
 }
 
 /** Whether a picker's list (a popover) or a dialog is open: single keys belong to it then. */
