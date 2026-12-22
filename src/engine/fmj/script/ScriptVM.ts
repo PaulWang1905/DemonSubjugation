@@ -193,6 +193,17 @@ export class ScriptVM extends Control {
     const game = () => vm.game;
     const scene = () => vm.game.mainScene;
     const drawScene = (c: Canvas) => scene().drawScene(c);
+    /**
+     * The person or object a command is about, or null when nobody has that
+     * number (deleted, or not placed yet): the command then does nothing and
+     * the script goes on, as on the device, whose empty slot is harmless.
+     */
+    const npcOf = (id: number, cmd: string) => {
+      const npc = scene().getNPC(id);
+      if (npc && !npc.isEmpty) return npc;
+      warnOnce(`npc:${cmd}:${id}`, `${cmd}: no person or object ${id} on the map`);
+      return null;
+    };
 
     // MUSIC n times: the device's built-in melody n (none is in the archive)
     const cmd_music: Instruct = (code, start) =>
@@ -268,7 +279,8 @@ export class ScriptVM extends Control {
       const dstX = g2(code, start + 2);
       const dstY = g2(code, start + 4);
       return makeCommand(6, () => {
-        const npc = scene().getNPC(npcId);
+        const npc = npcOf(npcId, "MOVE");
+        if (!npc) return null;
         log(`cmd_move ${npc.name} to (${dstX}, ${dstY})`);
         // The original (_0020C9C5, _0020CF6D) moves a whole tile and steps
         // the walking frame, then redraws the map, with no wait: the pace is
@@ -475,10 +487,10 @@ export class ScriptVM extends Control {
     const cmd_facetoface: Instruct = (code, start) => {
       const id0 = g2(code, start);
       const id1 = g2(code, start + 2);
-      const getCharacter = (id: number): Character => (id === 0 ? scene().player! : scene().getNPC(id));
       return makeCommand(4, () => {
-        const c1 = getCharacter(id0);
-        const c2 = getCharacter(id1);
+        const c1: Character | null = id0 === 0 ? scene().player : scene().getNPC(id0);
+        const c2: Character | null = id1 === 0 ? scene().player : npcOf(id1, "FACETOFACE");
+        if (!c1 || !c2) return new DrawSceneOnce(drawScene);
         const p1 = c1.posInMap;
         const p2 = c2.posInMap;
         if (p1.x > p2.x) c2.direction = Direction.East;
@@ -752,7 +764,8 @@ export class ScriptVM extends Control {
       return makeCommand(4, () => {
         // the original: 0 stops, 1 wanders (pause / walk), anything else animates in place (_002060B7)
         const s = orig() ? (state === 0 ? CharacterState.STOP : state === 1 ? CharacterState.PAUSE : CharacterState.ACTIVE) : stateFromInt(state);
-        scene().getNPC(id).state = s;
+        const npc = npcOf(id, "NPCMOVEMOD");
+        if (npc) npc.state = s;
         return null;
       });
     };
@@ -840,7 +853,8 @@ export class ScriptVM extends Control {
     const cmd_boxopen: Instruct = (code, start) => {
       const id = g2(code, start);
       return makeCommand(2, () => {
-        scene().getNPC(id).step = 1;
+        const box = npcOf(id, "BOXOPEN");
+        if (box) box.step = 1;
         return null;
       });
     };
@@ -860,12 +874,14 @@ export class ScriptVM extends Control {
       return makeCommand(6, () => {
         let interval: number;
         if (id === 0) {
-          const p = scene().player!;
+          const p = scene().player;
+          if (!p) return null;
           p.direction = d;
           p.step = step;
           interval = 300;
         } else {
-          const npc = scene().getNPC(id);
+          const npc = npcOf(id, "NPCSTEP");
+          if (!npc) return null;
           npc.direction = d;
           npc.step = step;
           interval = scene().isNpcVisible(npc) ? 300 : 0;

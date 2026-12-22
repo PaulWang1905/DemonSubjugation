@@ -124,3 +124,20 @@ describe("script commands with the original rules", () => {
     expect(ScriptResources.variables[5]).toBe(300);
   });
 });
+
+describe("commands about a person who is not on the map", () => {
+  it("do nothing, and the script goes on (the game used to stop with an error)", () => {
+    for (const line of ["move 5, 9, 9", "boxopen 5", "npcstep 5, 1, 0", "npcmovemod 5, 1", "facetoface 0, 5", "facetoface 48, 0", "deletenpc 44", "deletebox 60", "npcmovemod 49, 2"]) {
+      const e = run(`  createnpc 3, 1, 9, 6\n  ${line}\n  setevent 77`);
+      expect(ScriptResources.globalEvents[77], line).toBe(true);
+      expect(e.game.mainScene.scriptProcess.running, line).toBe(false);
+      expect(e.game.mainScene.getNPC(3).posInMap, line).toMatchObject({ x: 9, y: 6 });
+    }
+  });
+
+  it("numbers past 40 leave no gap in the list of people", () => {
+    const e = run("  createbox 46, 1, 9, 6\n  setevent 78");
+    expect(ScriptResources.globalEvents[78]).toBe(true);
+    expect(e.game.mainScene.getNpcFromPosInMap(9, 6).isEmpty).toBe(false);
+  });
+});

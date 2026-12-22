@@ -349,12 +349,18 @@ export class ScreenMainGame extends BaseScreen {
     const npcobj = DatLib.getRes(ResType.ARS, 2, npc) as NPC;
     npcobj.setPosInMap(x, y);
     npcobj.setICanWalk(this.mCanWalk);
-    this.mNPCObj[id] = npcobj;
+    this.placeNpc(id, npcobj);
     return npcobj;
   }
 
+  /** (a number past 40 leaves no gap in the list: everything that goes through it would stop at one) */
+  private placeNpc(id: number, npc: NPC): void {
+    while (this.mNPCObj.length < id) this.mNPCObj.push(NPC.empty);
+    this.mNPCObj[id] = npc;
+  }
+
   deleteNpc(id: number): void {
-    this.mNPCObj[id] = NPC.empty;
+    if (id < this.mNPCObj.length) this.mNPCObj[id] = NPC.empty;
   }
 
   deleteAllNpc(): void {
@@ -398,12 +404,12 @@ export class ScreenMainGame extends BaseScreen {
   createBox(id: number, boxIndex: number, x: number, y: number): SceneObj {
     const box = DatLib.getRes(ResType.ARS, 4, boxIndex) as SceneObj;
     box.setPosInMap(x, y);
-    this.mNPCObj[id] = box;
+    this.placeNpc(id, box);
     return box;
   }
 
   deleteBox(id: number): void {
-    this.mNPCObj[id] = NPC.empty;
+    this.deleteNpc(id);
   }
 
   /** Read-only view of the current screen origin (for tooling). */
