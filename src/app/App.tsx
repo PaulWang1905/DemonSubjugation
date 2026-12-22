@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { StoryNames } from "./DebugMenu";
 import { deleteGame, getFont, getGame, isPersistent, listFirmware, listGames, putFirmwareFile, putFont, putGame, type FontName, type StoredGame } from "../storage/db";
 import { REQUIRED_REGIONS, type RegionId } from "../bbk/firmware";
@@ -264,8 +264,17 @@ export function App() {
 
   // Leaving the player: back to the page it was opened from (Games, Home,
   // the Guide, BBK Maker…); opened from a link, to the Games page (a playtest: its project).
+  // (once: going back takes a moment, and a double click would go back two pages)
+  const leaving = useRef(false);
+  useEffect(() => {
+    leaving.current = false;
+  }, [playAt]);
   const onExit = useCallback(() => {
-    if (cameFrom() !== null) return history.back();
+    if (cameFrom() !== null) {
+      if (!leaving.current) history.back();
+      leaving.current = true;
+      return;
+    }
     const r = parsePath(location.pathname);
     go(r.play?.kind === "playtest" ? editorPath(r.play.project) : "/games", { replace: true });
   }, []);
