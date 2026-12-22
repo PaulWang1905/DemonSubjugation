@@ -149,6 +149,7 @@ function RenameNamed({ kind, value }: { kind: "flag" | "variable"; value: number
         onChange={(e) => setText(e.target.value)}
         onBlur={save}
         onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing) return;
           if (e.key === "Enter") (e.preventDefault(), save());
           else if (e.key === "Escape") (setNaming(false), setText(name ?? ""));
         }}
@@ -195,6 +196,7 @@ function NamedNumber({ kind, value, label, min, max, onCommit }: { kind: "flag" 
           onChange={(e) => setText(e.target.value)}
           onBlur={save}
           onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return;
             if (e.key === "Enter") (e.preventDefault(), save());
             else if (e.key === "Escape") (setNaming(false), setText(name ?? ""));
           }}
@@ -242,6 +244,8 @@ function TextField({ step, k, multiline, label }: { step: InstructionStep; k: nu
     onFocus: () => sv.setLive({ id: step.id, k, text: out(v) }),
     onBlur: commit,
     onKeyDown: (e: React.KeyboardEvent) => {
+      // (Escape and Enter while an input method composes are its own: the text typed so far stays)
+      if (e.nativeEvent.isComposing) return;
       if (e.key === "Enter" && (!multiline || e.ctrlKey || e.metaKey || !e.shiftKey)) {
         e.preventDefault();
         (e.target as HTMLElement).blur();

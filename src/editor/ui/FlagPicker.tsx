@@ -131,6 +131,7 @@ export function FlagPicker({ value, onChange, notes, setNotes, world, extra = []
                   value={q}
                   onChange={(e) => (setQ(e.target.value), setAt(0))}
                   onKeyDown={(e) => {
+                    if (e.nativeEvent.isComposing) return; // (the keys are the input method's)
                     if (e.key === "ArrowDown") (e.preventDefault(), setAt((i) => Math.min(rows.length - 1, i + 1)));
                     else if (e.key === "ArrowUp") (e.preventDefault(), setAt((i) => Math.max(0, i - 1)));
                     else if (e.key === "Enter" && rows[at]) (e.preventDefault(), choose(rows[at]));

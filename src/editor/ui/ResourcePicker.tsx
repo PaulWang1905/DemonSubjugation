@@ -133,6 +133,7 @@ export function ResourcePicker({ archive, resType, types, value, onChange, allow
                 setAt(0);
               }}
               onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing) return; // (the keys are the input method's)
                 if (e.key === "ArrowDown") (e.preventDefault(), setAt((i) => Math.min(shown.length - 1, i + 1)));
                 else if (e.key === "ArrowUp") (e.preventDefault(), setAt((i) => Math.max(0, i - 1)));
                 else if (e.key === "Enter" && shown[at] !== undefined) (e.preventDefault(), pick(shown[at]));

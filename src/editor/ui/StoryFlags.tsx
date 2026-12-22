@@ -3,7 +3,7 @@
 // with a name and a note the author can write. The names live in the
 // project's notes (format/notes.ts) and are what the Visual view's sentences
 // and pickers show ("If flag gate open is set…"). Shown on the project home.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { LibArchive } from "../format/lib";
 import { setFlagNote, setVariableNote, type Note, type ProjectNotes } from "../format/notes";
 import type { FlagUse, VariableUse, WorldIndex } from "../format/world";
@@ -60,6 +60,9 @@ function Uses({ uses, world, notes, onOpen }: { uses: Use[]; world: WorldIndex; 
 function NoteFields({ label, value, onSave }: { label: string; value: Note | undefined; onSave: (n: Note) => void }) {
   const [name, setName] = useState(value?.name ?? "");
   const [note, setNote] = useState(value?.note ?? "");
+  // (named elsewhere meanwhile; the fields stay, so Tab from the name reaches the note)
+  useEffect(() => setName(value?.name ?? ""), [value?.name]);
+  useEffect(() => setNote(value?.note ?? ""), [value?.note]);
   const save = () => {
     if ((value?.name ?? "") !== name.trim() || (value?.note ?? "") !== note) onSave({ name, note });
   };
@@ -127,7 +130,6 @@ export function StoryFlags({ archive, texts, notes, setNotes, onOpen }: Props) {
                   {tab === "flags" ? "flag" : "var"} {n}
                 </span>
                 <NoteFields
-                  key={`${key}:${note?.name ?? ""}:${note?.note ?? ""}`}
                   label={label}
                   value={note}
                   onSave={(v) => setNotes((prev) => (tab === "flags" ? setFlagNote(prev, n, v) : setVariableNote(prev, n, v)))}

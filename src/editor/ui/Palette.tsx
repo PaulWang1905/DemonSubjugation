@@ -80,6 +80,7 @@ export function Palette({ resources, commands, recents, initial = "", onOpenReso
             setSel(0);
           }}
           onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return; // (the keys are the input method's)
             if (e.key === "ArrowDown") setSel((current + 1) % Math.max(1, shown.length));
             else if (e.key === "ArrowUp") setSel((current - 1 + shown.length) % Math.max(1, shown.length));
             else if (e.key === "PageDown") setSel(Math.min(shown.length - 1, current + 8));

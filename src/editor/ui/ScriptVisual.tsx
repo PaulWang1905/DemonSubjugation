@@ -133,10 +133,21 @@ export function ScriptVisual({ archive, entry, onChange, services }: ViewProps) 
     for (const p of world?.placements ?? []) if (p.script === key && !m.has(p.id)) m.set(p.id, { name: p.name.trim() || `${p.kind} ${p.resource.split("-")[2]}`, kind: p.kind });
     return m;
   }, [world, key]);
+  const stored = useMemo(() => scriptSource(entry.data, services.source), [entry, services.source]);
   const people = useMemo(() => new Map([...placed].map(([id, p]) => [id, p.name])), [placed]);
 
+  // The text edits were applied meanwhile (a playtest and an export do): show the script as it is now,
+  // or the next edit here would store it without them.
+  useEffect(() => {
+    if (pendingDraft === null || services.draft !== undefined || stored !== pendingDraft) return;
+    hist.current.undo.push({ model, selected, eventKey });
+    setModel(parseScript(stored));
+    setPendingDraft(null);
+    // (when the stored text or the draft change)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stored, services.draft, pendingDraft]);
+
   // --- problems on steps -----------------------------------------------------------------
-  const stored = useMemo(() => scriptSource(entry.data, services.source), [entry, services.source]);
   const problems = useMemo(() => {
     const m = new Map<number, StepProblem[]>();
     const add = (id: number, p: StepProblem) => {
@@ -378,6 +389,8 @@ export function ScriptVisual({ archive, entry, onChange, services }: ViewProps) 
 
   // --- keys -------------------------------------------------------------------------------------
   const onKeyDown = (e: React.KeyboardEvent) => {
+    // (an input method's own Escape and Enter; Ctrl+Enter is the editor's: Playtest)
+    if (e.nativeEvent.isComposing) return;
     if (typing(e.nativeEvent)) {
       // Escape or Enter in a step's field: back to its card (the field keeps or reverts its value)
       const inCard = (e.target as HTMLElement).closest(".sv-card");
@@ -413,7 +426,7 @@ export function ScriptVisual({ archive, entry, onChange, services }: ViewProps) 
       setEditing(null);
       setPalette(null);
       if (selected !== null && (e.target as HTMLElement).closest(".sv-card") && !(e.target as HTMLElement).matches(".sv-card")) focusCard(selected);
-    } else if (e.key === "Insert" || (e.key === "+" && !mod) || (mod && e.key === "Enter")) {
+    } else if (e.key === "Insert" || (e.key === "+" && !mod)) {
       e.preventDefault();
       openPalette();
     }
