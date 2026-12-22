@@ -48,7 +48,7 @@ const DEMO_STILL =
  * screen, and the engine is loaded once the page is idle and the monitor is
  * in view, then plays on the same canvas (nothing moves).
  */
-function HomeDemo({ onError }: { onError: () => void }) {
+function HomeDemo({ label, onError }: { label: string; onError: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = canvas.current;
@@ -88,7 +88,7 @@ function HomeDemo({ onError }: { onError: () => void }) {
       stop();
     };
   }, [onError]);
-  return <canvas ref={canvas} aria-label="The Lantern Path demo playing itself" style={{ background: `url(${DEMO_STILL}) center / 100% 100%` }} />;
+  return <canvas ref={canvas} aria-label={label} style={{ background: `url(${DEMO_STILL}) center / 100% 100%` }} />;
 }
 
 
@@ -281,7 +281,7 @@ export function HomePage({ onPlayDemo, onOpenGames, busy }: { onPlayDemo: PlayDe
                 <span className="h-monitor-go">{t.monitor.play}</span>
               </div>
               <div className="h-monitor-screen">
-                <HomeDemo onError={hidePreview} />
+                <HomeDemo label={t.monitor.screen} onError={hidePreview} />
               </div>
               <div className="h-monitor-foot" aria-hidden="true">
                 <span>{t.monitor.size}</span>

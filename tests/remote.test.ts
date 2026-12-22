@@ -1,6 +1,6 @@
 // Links the "Add from a link" panel understands.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fileLink, isGameFile, listFolder } from "../src/app/remote";
+import { downloadFile, fileLink, isGameFile, listFolder } from "../src/app/remote";
 import { GAMES_TEXT } from "../src/app/gamesText";
 import { setSiteLang } from "../src/app/siteLang";
 
@@ -48,6 +48,16 @@ describe("a link that cannot be read", () => {
       const t = GAMES_TEXT[lang].remote;
       await expect(listFolder("https://github.com/no/such")).rejects.toThrow(t.notFound(t.theRepo));
     }
+    vi.stubGlobal("fetch", async () => Promise.reject(new TypeError("Failed to fetch")));
+    for (const lang of ["en", "zh"] as const) {
+      setSiteLang(lang);
+      const t = GAMES_TEXT[lang].remote;
+      // (the connection dropped: not the browser's own words, nor GitHub said to refuse other websites)
+      await expect(listFolder("https://github.com/o/r/tree/main/games")).rejects.toThrow(t.offline);
+      await expect(downloadFile("https://raw.githubusercontent.com/o/r/main/a.gam")).rejects.toThrow(t.offline);
+      await expect(downloadFile("https://example.com/a.gam")).rejects.toThrow(t.corsDownload);
+    }
+    vi.stubGlobal("fetch", async () => new Response("{}", { status: 404 }));
     await expect(listFolder("https://github.com/no/such")).rejects.not.toThrow(/repository/);
   });
 });

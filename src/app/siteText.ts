@@ -55,7 +55,7 @@ const en = {
   /** The headline: two lines, the second in the accent colour. */
   heroLines: ["The dictionary's games,", "back on screen."],
   /** The live demo's frame: what it shows, and what a press does. */
-  monitor: { live: "Auto demo", title: "Lantern Path", play: "▶ Play it", playLabel: "Play Lantern Path", size: "160 × 96 px" },
+  monitor: { live: "Auto demo", title: "Lantern Path", play: "▶ Play it", playLabel: "Play Lantern Path", screen: "The Lantern Path demo playing itself", size: "160 × 96 px" },
   scrollHint: "Scroll",
   wordmark: "BUBU",
   heroLead: ["", "伏魔记", " and the other RPGs of BBK's pocket dictionaries, playing in your browser. No handheld, no firmware, nothing to install."],
@@ -202,7 +202,7 @@ const zh: SiteText = {
   },
 
   heroLines: ["电子词典里的游戏，", "又亮起来了。"],
-  monitor: { live: "自动演示", title: "Lantern Path", play: "▶ 试玩", playLabel: "试玩 Lantern Path", size: "160 × 96 像素" },
+  monitor: { live: "自动演示", title: "Lantern Path", play: "▶ 试玩", playLabel: "试玩 Lantern Path", screen: "Lantern Path 正在自动演示", size: "160 × 96 像素" },
   scrollHint: "向下滚动",
   wordmark: "BUBU",
   heroLead: ["", "《伏魔记》", "和步步高电子词典上的其他 RPG，打开浏览器就能玩。不用掌机，不用固件，什么都不用装。"],

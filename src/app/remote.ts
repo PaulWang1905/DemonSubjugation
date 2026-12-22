@@ -87,6 +87,15 @@ async function failure(res: Response, what: string): Promise<Error> {
   return new Error(gamesText().remote.unreadable(what, res.status));
 }
 
+/** Ask GitHub's API (any website may, so a request that fails is the connection). */
+async function api(url: string): Promise<Response> {
+  try {
+    return await fetch(url, { headers: { Accept: "application/vnd.github+json" } });
+  } catch {
+    throw new Error(gamesText().remote.offline);
+  }
+}
+
 /** List a folder link. Throws with a readable message when it cannot. */
 export async function listFolder(link: string): Promise<RemoteFolder> {
   let u: URL;
@@ -99,12 +108,12 @@ export async function listFolder(link: string): Promise<RemoteFolder> {
   if (g) {
     if (!g.ref) {
       // the repository itself: its default branch
-      const info = await fetch(`https://api.github.com/repos/${g.owner}/${g.repo}`, { headers: { Accept: "application/vnd.github+json" } });
+      const info = await api(`https://api.github.com/repos/${g.owner}/${g.repo}`);
       if (!info.ok) throw await failure(info, gamesText().remote.theRepo);
       g.ref = ((await info.json()) as { default_branch?: string }).default_branch ?? "main";
     }
-    const api = `https://api.github.com/repos/${g.owner}/${g.repo}/contents/${encodePath(g.path)}${g.ref ? `?ref=${encodeURIComponent(g.ref)}` : ""}`;
-    const res = await fetch(api, { headers: { Accept: "application/vnd.github+json" } });
+    const list = `https://api.github.com/repos/${g.owner}/${g.repo}/contents/${encodePath(g.path)}${g.ref ? `?ref=${encodeURIComponent(g.ref)}` : ""}`;
+    const res = await api(list);
     if (!res.ok) throw await failure(res, gamesText().remote.theFolder);
     const data = (await res.json()) as unknown;
     if (!Array.isArray(data)) throw new Error(gamesText().remote.isFile);
@@ -165,7 +174,8 @@ export async function downloadFile(url: string, name?: string): Promise<File> {
   try {
     res = await fetch(url);
   } catch {
-    throw new Error(gamesText().remote.corsDownload);
+    // (GitHub's files allow any website)
+    throw new Error(url.startsWith("https://raw.githubusercontent.com/") ? gamesText().remote.offline : gamesText().remote.corsDownload);
   }
   if (!res.ok) throw await failure(res, name ?? gamesText().remote.theFile);
   const blob = await res.blob();
