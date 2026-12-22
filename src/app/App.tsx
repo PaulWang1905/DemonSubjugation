@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import type { StoryNames } from "./DebugMenu";
 import { deleteGame, getFont, getGame, isPersistent, listFirmware, listGames, putFirmwareFile, putFont, putGame, type StoredGame } from "../storage/db";
 import { REQUIRED_REGIONS, type RegionId } from "../bbk/firmware";
@@ -13,6 +13,7 @@ import { setSiteLang, useSiteLang } from "./siteLang";
 import { pageTitle, SITE_TEXT } from "./siteText";
 import { gamesText } from "./gamesText";
 import { topBarPlay } from "./yourGames";
+import { keepFonts, type UploadedFonts } from "./uploadedFonts";
 import { PixelText } from "./PixelText";
 import { Analytics } from "@vercel/analytics/react";
 
@@ -61,7 +62,8 @@ const forReact = (g: StoredGame): StoredGame => (g.format === "gam" ? { ...g, id
 
 export function App() {
   const [games, setGames] = useState<StoredGame[]>([]);
-  const [fonts, setFonts] = useState<{ hzk16: ArrayBuffer | null; asc16: ArrayBuffer | null }>({ hzk16: null, asc16: null });
+  /** The visitor's own font files (null: not read yet). */
+  const [fonts, setFonts] = useState<UploadedFonts | null>(null);
   // Phones get a note instead of the editor, unless they ask to continue.
   const smallScreen = useMedia(SMALL_SCREEN);
   const [editorAnyway, setEditorAnyway] = useState(false);
@@ -81,10 +83,14 @@ export function App() {
   const [projectName, setProjectName] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
-    const [g, h, a, fw] = await Promise.all([listGames(), getFont("HZK16"), getFont("ASC16"), listFirmware()]);
+    // (the fonts by themselves: a game waits for them, not for the whole library)
+    const fontsRead = Promise.all([getFont("HZK16"), getFont("ASC16")]).then(
+      ([hzk16, asc16]) => setFonts((was) => keepFonts(was, { hzk16, asc16 })),
+      () => setFonts((was) => was ?? { hzk16: null, asc16: null }),
+    );
+    const [g, fw] = await Promise.all([listGames(), listFirmware(), fontsRead]);
     setGames(g);
     setFirmware(fw);
-    setFonts({ hzk16: h, asc16: a });
     setPersistent(isPersistent());
   }, []);
 
@@ -313,9 +319,6 @@ export function App() {
     if (r.page === "editor" && (r.project ?? null) !== id) go(editorPath(id));
   }, []);
 
-  // Uploaded fonts are optional: the player falls back to the device's fonts.
-  const fontPair = useMemo(() => ({ hzk16: fonts.hzk16, asc16: fonts.asc16 }), [fonts]);
-
   // (the player's page while the game is read too: the site's bar does not flash up)
   const showPlayer = page === "play" && now?.kind !== "missing" && now?.kind !== "unloaded";
   // BBK Maker is loaded and mounted the first time it is shown, then stays mounted.
@@ -417,7 +420,8 @@ export function App() {
               {now?.kind === "device" ? (
                 <DevicePlayer key={`${now.game?.id ?? "4988"}:${now.os}`} game={now.game} os={now.game ? now.os : "original"} onExit={onExit} />
               ) : now?.kind === "react" ? (
-                <Player key={now.game.id + (now.playtest ? now.game.addedAt : "")} game={now.game} fonts={fontPair} onExit={onExit} backTo={now.playtest ? "editor" : "library"} names={now.playtest ? playtest?.names : undefined} />
+                // (once the uploaded fonts are read: a game that started without them would start again)
+                fonts && <Player key={now.game.id + (now.playtest ? now.game.addedAt : "")} game={now.game} fonts={fonts} onExit={onExit} backTo={now.playtest ? "editor" : "library"} names={now.playtest ? playtest?.names : undefined} />
               ) : now?.kind === "missing" ? (
                 <GameMissingPage onPlayDemo={playDemo} />
               ) : now?.kind === "unloaded" ? (
@@ -443,7 +447,7 @@ export function App() {
               {page === "games" && (
                 <Library
                   games={games}
-                  fonts={{ HZK16: !!fonts.hzk16, ASC16: !!fonts.asc16 }}
+                  fonts={{ HZK16: !!fonts?.hzk16, ASC16: !!fonts?.asc16 }}
                   persistent={persistent}
                   busy={busy}
                   messages={messages}
