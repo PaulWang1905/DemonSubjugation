@@ -66,7 +66,7 @@ export interface OpenOptions {
 export interface EditorServices {
   /** This view's resource, as "resType-type-index". */
   readonly key: string;
-  /** Counts every change to the project (for useMemo dependencies). */
+  /** Counts every change to the project and to the scripts' unapplied text (for useMemo dependencies). */
   readonly version: number;
 
   // --- this resource ---

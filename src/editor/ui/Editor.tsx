@@ -171,6 +171,8 @@ export function Editor({ onPlaytest, project, onProject, onProjectName }: Props)
   // closes); `dirty` lists the keys for the sidebar and the tabs.
   const drafts = useRef<Record<string, string>>({});
   const [dirty, setDirty] = useState<ReadonlySet<string>>(new Set());
+  // counts every change of that text (typing in it does not draw the editor again)
+  const draftEdits = useRef(0);
   const [goto, setGoto] = useState<{ key: string; line: number; n: number } | null>(null);
   const [checking, setChecking] = useState<{ action: "playtest" | "export" | null; problems: Problem[] } | null>(null);
   const [help, setHelp] = useState(false);
@@ -411,6 +413,7 @@ export function Editor({ onPlaytest, project, onProject, onProjectName }: Props)
         // (the writer started from scriptText, which includes the unapplied text)
         if (key in drafts.current) {
           delete drafts.current[key];
+          draftEdits.current++;
           setDirty(new Set(Object.keys(drafts.current)));
         }
         setRevs((m) => ({ ...m, [key]: (m[key] ?? 0) + 1 }));
@@ -423,6 +426,7 @@ export function Editor({ onPlaytest, project, onProject, onProjectName }: Props)
   const setDraft = useCallback(
     (key: string, text: string | null) => {
       const had = key in drafts.current;
+      draftEdits.current++;
       if (text === null) delete drafts.current[key];
       else drafts.current[key] = text;
       if (had !== (text !== null)) setDirty(new Set(Object.keys(drafts.current)));
@@ -524,7 +528,9 @@ export function Editor({ onPlaytest, project, onProject, onProjectName }: Props)
   }, [cur, version]);
   const labels = useMemo(() => (cur ? resourceLabels(cur.archive, world, cur.notes) : new Map<string, string>()), [cur, world]);
   // every script's text as the author sees it (for the guide, the wizards, the flags card)
-  const allTexts = useMemo(() => (cur ? fullTexts(cur.archive, drafts.current, cur.sources) : {}), [cur, version, dirty]);
+  // (`seen` changes with the project and with the unapplied text: what is made from older text would drop what was typed since)
+  const seen = version + draftEdits.current;
+  const allTexts = useMemo(() => (cur ? fullTexts(cur.archive, drafts.current, cur.sources) : {}), [cur, seen, dirty]);
   const marks = useMemo(() => {
     const m = new Map<string, "error" | "warning">();
     for (const p of problems) if (p.key && m.get(p.key) !== "error") m.set(p.key, p.level);
@@ -934,7 +940,7 @@ export function Editor({ onPlaytest, project, onProject, onProjectName }: Props)
   /** What a resource's view gets from the editor (see views.tsx). */
   const servicesFor = (key: string): EditorServices => ({
     key,
-    version,
+    version: seen,
     source: cur.sources[key],
     draft: drafts.current[key],
     setDraft: callbacksFor(key).draft,
