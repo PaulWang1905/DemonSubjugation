@@ -426,7 +426,7 @@ export function App() {
         {/* The editor stays mounted so an open project survives tab switches and playtests. */}
         <div hidden={showPlayer || page !== "editor" || (smallScreen && !editorAnyway)}>
           {editorOn && (
-            <PartBoundary>
+            <PartBoundary at={page}>
               <Suspense fallback={<PartLoading />}>
                 <Editor onPlaytest={onPlaytest} project={page === "editor" ? (route.project ?? null) : undefined} onProject={onProject} onProjectName={setProjectName} />
               </Suspense>

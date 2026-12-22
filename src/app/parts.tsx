@@ -63,16 +63,30 @@ export const PARTS = {
 };
 export type PartName = keyof typeof PARTS;
 
+/** Makes the components whose part could not be loaded ask for it again (React keeps a lazy component's failure). */
+const askAgain = new Set<() => void>();
+
 /**
  * A component from a part: it loads with the part (a Suspense boundary
  * shows the wait); one already loaded (fetched ahead) shows at once.
  */
 export function lazyPart<M, P extends object>(p: Part<M>, pick: (m: M) => ComponentType<P>): ComponentType<P> {
-  const Lazy = lazy(() => p.get().then((m) => ({ default: pick(m) })));
+  const fresh = () =>
+    lazy(() =>
+      p.get().then(
+        (m) => ({ default: pick(m) }),
+        (e) => {
+          askAgain.add(() => (Lazy = fresh()));
+          throw e;
+        },
+      ),
+    );
+  let Lazy = fresh();
   function PartView(props: P) {
     // (decided once: a component that switched from one to the other would start again)
     const [ready] = useState(p.loaded);
-    return ready ? createElement(pick(ready), props) : createElement(Lazy, props);
+    const [Wait] = useState(() => Lazy);
+    return ready ? createElement(pick(ready), props) : createElement(Wait, props);
   }
   return PartView;
 }
@@ -177,12 +191,21 @@ export function PartLoading() {
 
 /**
  * Around a part: the page that says it could not be loaded, with a Reload
- * button. Anything else that goes wrong in the part is not its business.
+ * button; the part is asked for again when the visitor comes back to it (the
+ * boundary is new then, or its `at`, the page shown, has changed). Anything
+ * else that goes wrong in the part is not its business.
  */
-export class PartBoundary extends Component<{ children: ReactNode }, { failed: unknown }> {
+export class PartBoundary extends Component<{ at?: string; children: ReactNode }, { failed: unknown }> {
   state = { failed: null as unknown };
   static getDerivedStateFromError(failed: unknown) {
     return { failed };
+  }
+  componentDidCatch() {
+    for (const again of askAgain) again();
+    askAgain.clear();
+  }
+  componentDidUpdate(before: { at?: string }) {
+    if (this.state.failed !== null && before.at !== this.props.at) this.setState({ failed: null });
   }
   render() {
     const { failed } = this.state;
