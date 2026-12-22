@@ -59,6 +59,8 @@ interface Dialogue {
   /** The string (GBK), with its 0. */
   text: Int8Array;
   portrait: Pic | null;
+  /** The small font its pages are made for: kept to its end, though the setting changes meanwhile. */
+  font: SmallFont;
   /** Where each of Fulu's pages starts in the string. */
   pages: number[];
   /** How many pages the game shows (keys it waits for). */
@@ -95,6 +97,11 @@ export class MoreText {
     this.portraits.clear();
   }
 
+  /** No dialogue open (the program starts, or the machine is restored from a saved state). */
+  reset(): void {
+    this.box = this.say = null;
+  }
+
   /**
    * Before Fulu answers an OS function the program calls: "skip" to answer
    * it with nothing done (the game's dialogue line), "key" to answer
@@ -126,7 +133,10 @@ export class MoreText {
       const say = this.say;
       if (say.answered < say.pages.length) {
         if (say.shown !== say.answered) {
+          const font = this.font;
+          this.font = say.font;
           this.draw(say, say.answered);
+          this.font = font;
           say.shown = say.answered;
         }
         return; // the reader's key
@@ -165,7 +175,7 @@ export class MoreText {
     if (portrait && !head) return null;
     const pages = this.layout(text, head).map((p) => p.from);
     if (!pages.length || pages.length > game.pages) return null;
-    return { text, portrait: head, pages, gamePages: game.pages, answered: 0, shown: -1, under: null };
+    return { text, portrait: head, font: this.font!, pages, gamePages: game.pages, answered: 0, shown: -1, under: null };
   }
 
   /**

@@ -305,8 +305,9 @@ export class Fulu {
     this.machine.cpu.stopped = true;
   }
 
-  /** No stop (after the machine is restored from a saved state, or the program starts), and no typed text left. */
+  /** No stop (after the machine is restored from a saved state, or the program starts), no typed text left, and no dialogue open. */
   clearStop(): void {
+    this.moreText.reset();
     this.stopped = null;
     this.resumable = false;
     this.typed.length = 0;
