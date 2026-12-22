@@ -158,6 +158,7 @@ const en = {
     addSelected: (n: number) => `Add ${n} selected`,
     // errors
     rateLimit: "GitHub's limit for listing folders without signing in was reached (60 an hour). Try again later, or open a file link directly.",
+    theRepo: "The repository",
     theFolder: "The folder",
     theFile: "The file",
     notFound: (what: string) => `${what} was not found (404). Check the link; private repositories cannot be read.`,
@@ -180,6 +181,9 @@ const en = {
     noRom: (file: string) => `${file}: no fmj.rom["…"] entries found`,
     notStored: (name: string, why: string) => `${name}: could not be stored in this browser (${why}).`,
     notRemoved: (name: string, why: string) => `${name}: could not be removed (${why}).`,
+    notAdded: (why: string) => `Nothing was added: ${why}.`,
+    /** A part of the site (the importer) could not be fetched. */
+    notLoaded: "a part of the site did not load; the connection may have dropped, or the site was updated since this page was opened. Reload the page and try again",
   },
 };
 
@@ -329,6 +333,7 @@ const zh: GamesText = {
     add: "添加",
     addSelected: (n: number) => `添加选中的 ${n} 个`,
     rateLimit: "已达到 GitHub 未登录时列出文件夹的次数上限（每小时 60 次）。请稍后再试，或者直接打开文件链接。",
+    theRepo: "仓库",
     theFolder: "文件夹",
     theFile: "文件",
     notFound: (what: string) => `找不到${what}（404）。请检查链接；私有仓库无法读取。`,
@@ -351,6 +356,8 @@ const zh: GamesText = {
     noRom: (file: string) => `${file}：没有找到 fmj.rom["…"] 条目`,
     notStored: (name: string, why: string) => `${name}：未能保存到这个浏览器（${why}）。`,
     notRemoved: (name: string, why: string) => `${name}：未能删除（${why}）。`,
+    notAdded: (why: string) => `没有添加任何文件：${why}。`,
+    notLoaded: "网站的一部分没能加载，可能是网络断了，也可能是打开这个页面之后网站更新了。请重新加载页面再试一次",
   },
 };
 

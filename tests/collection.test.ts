@@ -1,7 +1,7 @@
 // The collection browser's knowledge of a folder's games (src/app/collection.ts):
 // file names matched to fuluGames.ts, and the quick filters.
 import { describe as group, expect, it } from "vitest";
-import { describe, describeAll, filterItems, gameInfo, inLibrary, normName, START_HERE, viewCounts, type CollectionItem } from "../src/app/collection";
+import { describe, describeAll, filterItems, gameInfo, inLibrary, normName, START_HERE, storedAs, viewCounts, type CollectionItem } from "../src/app/collection";
 import { GAMES } from "../src/app/fuluGames";
 import type { RemoteEntry } from "../src/app/remote";
 
@@ -54,6 +54,17 @@ group("collection items", () => {
     expect(inLibrary(games, "英雄坛说.gam")?.id).toBe("a");
     expect(inLibrary(games, "妖 传说.gam")?.id).toBe("b");
     expect(inLibrary(games, "扫雷.gam")).toBeUndefined();
+  });
+});
+
+group("what an import stored", () => {
+  it("is the game added from the file, or a font, whose row then says it was added", () => {
+    const stored = { games: [{ id: "a", fileName: "扫雷.gam" }], fonts: ["HZK16"] };
+    expect(storedAs(stored, "扫雷.gam")).toBe(stored.games[0]);
+    expect(storedAs(stored, "HZK16")).toBe(true);
+    expect(storedAs(stored, "hzk16.bin")).toBe(true);
+    expect(storedAs(stored, "ASC16")).toBeUndefined();
+    expect(storedAs(stored, "三国霸业.gam")).toBeUndefined();
   });
 });
 

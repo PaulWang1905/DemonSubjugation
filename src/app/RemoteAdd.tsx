@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
+import type { Added } from "./App";
 import type { StoredGame } from "../storage/db";
 import { downloadFile, fileLink, listFolder, type RemoteFolder } from "./remote";
-import { describeAll, filterItems, inLibrary, viewCounts, type CollectionItem, type View } from "./collection";
+import { describeAll, filterItems, inLibrary, storedAs, viewCounts, type CollectionItem, type View } from "./collection";
 import { GAMES_TEXT, type GamesText } from "./gamesText";
 import { useSiteLang } from "./siteLang";
 
 interface Props {
   busy: boolean;
-  /** Adds the files; resolves to the games it stored (the Games page's importer), so each row can say how it went. */
+  /** Adds the files; resolves to what it stored (the Games page's importer), so each row can say how it went. */
   onImport: (files: File[]) => Promise<unknown> | void;
   /** Shown in the Games page's panel, under that row's own heading. */
   inPanel?: boolean;
@@ -163,11 +164,9 @@ export function RemoteAdd({ busy, onImport, inPanel, games, onPlay, failed }: Pr
         setAdding(null);
         return;
       }
-      // (an importer that does not say what it stored: taken as added, as before)
-      const list = Array.isArray(stored) ? (stored as StoredGame[]) : null;
       const ok = new Map<string, StoredGame | true>();
       for (const [u, f] of files) {
-        const g = list ? list.find((x) => x.fileName === f.name) : true;
+        const g = storedAs(stored as Added | undefined, f.name);
         if (g) ok.set(u, g);
         setRow(u, g ? null : { s: "failed" });
       }

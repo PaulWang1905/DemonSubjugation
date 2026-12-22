@@ -1,6 +1,6 @@
 import { Suspense, useCallback, useEffect, useState } from "react";
 import type { StoryNames } from "./DebugMenu";
-import { deleteGame, getFont, getGame, isPersistent, listFirmware, listGames, putFirmwareFile, putFont, putGame, type StoredGame } from "../storage/db";
+import { deleteGame, getFont, getGame, isPersistent, listFirmware, listGames, putFirmwareFile, putFont, putGame, type FontName, type StoredGame } from "../storage/db";
 import { REQUIRED_REGIONS, type RegionId } from "../bbk/firmware";
 import { deleteSavesFor } from "../storage/saves";
 import { engineFor, type EngineId } from "./engines";
@@ -53,6 +53,9 @@ type Opened = { path: string } & (
   | { kind: "missing" }
   | { kind: "unloaded" }
 );
+
+/** What an import stored. */
+export type Added = { games: StoredGame[]; fonts: FontName[] };
 
 /** A playtest from BBK Maker (not stored: kept while the page is). */
 type Playtest = { project: string; game: StoredGame; names?: StoryNames };
@@ -108,13 +111,21 @@ export function App() {
   useEffect(() => prefetchWhenIdle(["games", "player", "demos", "info", "fulu", "progress"], { demos: () => void PARTS.demos.loaded()?.bellGame() }), []);
 
   const onImport = useCallback(
-    async (files: File[]): Promise<StoredGame[]> => {
-      if (files.length === 0) return [];
-      setBusy(true);
+    async (files: File[]): Promise<Added> => {
       // (the games added, so the front page can start the one dropped there)
-      const added: StoredGame[] = [];
+      const added: Added = { games: [], fonts: [] };
+      if (files.length === 0) return added;
+      setBusy(true);
       try {
-        const [{ archiveId, importFiles }, { isReactOnly, preferredEngine }, { findLib }] = await Promise.all([import("./importFiles"), import("../bbk/gamBuild"), import("../bbk/gam")]);
+        const parts = await Promise.all([import("./importFiles"), import("../bbk/gamBuild"), import("../bbk/gam")]).catch((e) => console.warn("Could not load the importer", e));
+        if (!parts) {
+          // (offline, or the site was updated since this page was opened)
+          const msg = gamesText().imported.notAdded(gamesText().imported.notLoaded);
+          setMessages([msg]);
+          setFailed([msg]);
+          return added;
+        }
+        const [{ archiveId, importFiles }, { isReactOnly, preferredEngine }, { findLib }] = parts;
         const { items, errors } = await importFiles(files);
         const notes = [...errors];
         const bad = [...errors];
@@ -122,12 +133,15 @@ export function App() {
           try {
             if (it.kind === "font") {
               await putFont(it.font, copyBuffer(it.data));
+              added.fonts.push(it.font);
               notes.push(gamesText().imported.font(it.font));
             } else if (it.kind === "firmware") {
               await putFirmwareFile(it.region, copyBuffer(it.data));
               notes.push(gamesText().imported.firmware(it.fileName));
             } else {
               const id = await archiveId(it.data);
+              // (added before: still the game you played last, if it is)
+              const playedAt = (await getGame(id).catch(() => null))?.playedAt;
               const g: StoredGame = {
                 id,
                 name: it.name,
@@ -135,6 +149,7 @@ export function App() {
                 size: it.data.length,
                 addedAt: Date.now(),
                 data: copyBuffer(it.data),
+                ...(playedAt && { playedAt }),
                 ...(it.kind === "program" && {
                   format: "gam" as const,
                   libOffset: findLib(it.data) >= 0 ? findLib(it.data) : undefined,
@@ -143,7 +158,7 @@ export function App() {
                 }),
               };
               await putGame(g);
-              added.push(g);
+              added.games.push(g);
               notes.push(it.kind === "program" ? gamesText().imported.program(it.name) : gamesText().imported.game(it.name, it.info.maps, it.info.scripts));
             }
           } catch (e) {
@@ -167,21 +182,25 @@ export function App() {
   const onDelete = useCallback(
     async (g: StoredGame) => {
       if (!confirm(gamesText().removeConfirm(g.name))) return;
+      const failed = (why: string) => {
+        const msg = gamesText().imported.notRemoved(g.name, why);
+        setMessages([msg]);
+        setFailed([msg]);
+      };
+      // (what forgets its device first: without it, offline, nothing is removed)
+      const store = g.format === "gam" ? await import("./deviceStore").catch(() => null) : undefined;
+      if (store === null) return failed(gamesText().imported.notLoaded);
       try {
         await deleteGame(g.id);
       } catch (e) {
-        const msg = gamesText().imported.notRemoved(g.name, String((e as Error).message ?? e));
-        setMessages([msg]);
-        setFailed([msg]);
-        return;
+        return failed(String((e as Error).message ?? e));
       }
       deleteSavesFor(g.id);
       deleteSavesFor(`${g.id}-lib`);
-      if (g.format === "gam") {
-        const { forgetDevice, forgetSlots } = await import("./deviceStore");
+      if (store) {
         for (const id of [`gam:${g.id}`, `gam:${g.id}:fulu`]) {
-          await forgetDevice(id);
-          await forgetSlots(id);
+          await store.forgetDevice(id);
+          await store.forgetSlots(id);
         }
       }
       await refresh();
@@ -438,7 +457,7 @@ export function App() {
                   busy={busy}
                   onOpenGames={async (files) => {
                     // one game: play it; otherwise (several, fonts, errors) show them in the library
-                    const added = await onImport(files);
+                    const { games: added } = await onImport(files);
                     if (added.length === 1) play(added[0]);
                     else navigate("games");
                   }}
@@ -451,6 +470,7 @@ export function App() {
                   persistent={persistent}
                   busy={busy}
                   messages={messages}
+                  onCloseMessages={() => setMessages([])}
                 failed={failed}
                   onImport={onImport}
                   firmware={{ files: firmware.length, ready: firmwareReady }}

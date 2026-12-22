@@ -74,6 +74,15 @@ export function inLibrary<G extends { fileName: string }>(games: G[], file: stri
   return games.find((g) => g.fileName === file) ?? games.find((g) => normName(g.fileName) === n);
 }
 
+/**
+ * What an import stored of the file named `file`: the game, true for a font
+ * (or when the importer does not say), undefined when it was not stored.
+ */
+export function storedAs<G extends { fileName: string }>(stored: { games: G[]; fonts: string[] } | undefined, file: string): G | true | undefined {
+  if (!stored) return true;
+  return stored.games.find((g) => g.fileName === file) ?? (stored.fonts.includes(file.replace(/\.(bin|dat)$/i, "").toUpperCase()) || undefined);
+}
+
 export function matchesView(item: CollectionItem, view: View, added: boolean): boolean {
   return view === "all" || (view === "rpg" ? item.kind === "rpg" : view === "plays" ? item.fulu === "plays" : !added);
 }

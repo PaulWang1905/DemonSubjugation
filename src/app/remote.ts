@@ -38,9 +38,18 @@ interface GitHubPath {
   blob: boolean;
 }
 
+/** A part of an address read: as it is written when it is not proper %-encoding (a lone "%"). */
+function decode(s: string): string {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+}
+
 function parseGitHub(u: URL): GitHubPath | null {
   if (u.hostname !== "github.com" && u.hostname !== "www.github.com") return null;
-  const parts = u.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+  const parts = u.pathname.split("/").filter(Boolean).map(decode);
   if (parts.length < 2) return null;
   const [owner, repo, kind, ref, ...rest] = parts;
   if (!kind) return { owner, repo: repo.replace(/\.git$/, ""), path: "", blob: false };
@@ -66,7 +75,7 @@ export function fileLink(link: string): string | null {
   }
   const g = parseGitHub(u);
   if (g) return g.blob && g.ref ? `https://raw.githubusercontent.com/${g.owner}/${g.repo}/${encodeURIComponent(g.ref)}/${encodePath(g.path)}` : null;
-  const last = decodeURIComponent(u.pathname.split("/").pop() ?? "");
+  const last = decode(u.pathname.split("/").pop() ?? "");
   return isGameFile(last) ? u.href : null;
 }
 
@@ -91,7 +100,7 @@ export async function listFolder(link: string): Promise<RemoteFolder> {
     if (!g.ref) {
       // the repository itself: its default branch
       const info = await fetch(`https://api.github.com/repos/${g.owner}/${g.repo}`, { headers: { Accept: "application/vnd.github+json" } });
-      if (!info.ok) throw await failure(info, "The repository");
+      if (!info.ok) throw await failure(info, gamesText().remote.theRepo);
       g.ref = ((await info.json()) as { default_branch?: string }).default_branch ?? "main";
     }
     const api = `https://api.github.com/repos/${g.owner}/${g.repo}/contents/${encodePath(g.path)}${g.ref ? `?ref=${encodeURIComponent(g.ref)}` : ""}`;
@@ -132,7 +141,7 @@ export async function listFolder(link: string): Promise<RemoteFolder> {
     } catch {
       continue;
     }
-    const name = decodeURIComponent(abs.pathname.split("/").filter(Boolean).pop() ?? "");
+    const name = decode(abs.pathname.split("/").filter(Boolean).pop() ?? "");
     if (!name || seen.has(abs.href)) continue;
     if (isGameFile(name)) {
       seen.add(abs.href);
@@ -143,7 +152,7 @@ export async function listFolder(link: string): Promise<RemoteFolder> {
     }
   }
   if (entries.length === 0) throw new Error(gamesText().remote.noGames);
-  return { title: decodeURIComponent(u.pathname) || u.host, entries: sortEntries(entries) };
+  return { title: decode(u.pathname) || u.host, entries: sortEntries(entries) };
 }
 
 function sortEntries(e: RemoteEntry[]): RemoteEntry[] {
@@ -160,6 +169,6 @@ export async function downloadFile(url: string, name?: string): Promise<File> {
   }
   if (!res.ok) throw await failure(res, name ?? gamesText().remote.theFile);
   const blob = await res.blob();
-  const fileName = name ?? decodeURIComponent(new URL(url).pathname.split("/").pop() ?? "game.lib");
+  const fileName = name ?? decode(new URL(url).pathname.split("/").pop() ?? "game.lib");
   return new File([blob], fileName);
 }

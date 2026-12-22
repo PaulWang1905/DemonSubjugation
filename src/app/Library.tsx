@@ -20,6 +20,8 @@ interface Props {
   persistent: boolean;
   busy: boolean;
   messages: string[];
+  /** The messages were read and closed. */
+  onCloseMessages: () => void;
   /** The messages that say something went wrong. */
   failed: string[];
   /** The 4988 firmware: how many of its files were added; ready when it can boot. */
@@ -47,10 +49,9 @@ function added(t: number, lang: SiteLang): string {
 }
 
 /** The Games page: the demos, your games and the engine each plays on, adding more, and the engines. */
-export function Library({ games, fonts, persistent, busy, messages, failed, firmware, onImport, onPlay, onTurnOn, onPlayDemo, onDelete }: Props) {
+export function Library({ games, fonts, persistent, busy, messages, onCloseMessages, failed, firmware, onImport, onPlay, onTurnOn, onPlayDemo, onDelete }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [drag, setDrag] = useState(false);
-  const [seen, setSeen] = useState<string[]>([]);
   // adding from a link: always shown, after the games (the disclaimer, the collection, your own link)
   const openLink = () => document.getElementById("add-link")?.scrollIntoView({ behavior: "smooth", block: "start" });
   // (re-render when a game's engine is chosen; the choice itself is kept in engines.ts)
@@ -65,7 +66,6 @@ export function Library({ games, fonts, persistent, busy, messages, failed, firm
   const o = GAMES_TEXT[lang === "zh" ? "en" : "zh"];
   // a locked game is shown until this version of it has been unlocked and added
   const locked = LOCKED_GAMES.filter((l) => !games.some((g) => g.id === l.id));
-  const news = messages.filter((m) => !seen.includes(m));
   // your games: the last played (or added) first
   const yours = byRecent(games);
   // the game to continue: shown once a game has been played (a game only added is in the shelf below)
@@ -209,14 +209,14 @@ export function Library({ games, fonts, persistent, busy, messages, failed, firm
         </div>
       </header>
 
-      {(busy || news.length > 0) && (
-        <div className={`g-status${!busy && news.some((m) => failed.includes(m)) ? (news.every((m) => failed.includes(m)) ? " all-failed" : " some-failed") : ""}`} role="status">
+      {(busy || messages.length > 0) && (
+        <div className={`g-status${!busy && messages.some((m) => failed.includes(m)) ? (messages.every((m) => failed.includes(m)) ? " all-failed" : " some-failed") : ""}`} role="status">
           {busy ? <LoadingMark small /> : <span className="g-dot" aria-hidden="true" />}
           <div>
             {busy ? (
               <p>{t.reading}</p>
             ) : (
-              news.map((m, i) => (
+              messages.map((m, i) => (
                 <p key={i} className={failed.includes(m) ? "g-failed" : undefined}>
                   {m}
                 </p>
@@ -224,7 +224,7 @@ export function Library({ games, fonts, persistent, busy, messages, failed, firm
             )}
           </div>
           {!busy && (
-            <button className="g-close" onClick={() => setSeen(messages)} aria-label={t.closeStatus} title={t.closeStatus}>
+            <button className="g-close" onClick={onCloseMessages} aria-label={t.closeStatus} title={t.closeStatus}>
               ✕
             </button>
           )}

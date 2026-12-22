@@ -1,6 +1,8 @@
 // Links the "Add from a link" panel understands.
-import { describe, expect, it } from "vitest";
-import { fileLink, isGameFile } from "../src/app/remote";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { fileLink, isGameFile, listFolder } from "../src/app/remote";
+import { GAMES_TEXT } from "../src/app/gamesText";
+import { setSiteLang } from "../src/app/siteLang";
 
 describe("game links", () => {
   it("turns a GitHub file page into its raw download", () => {
@@ -21,8 +23,31 @@ describe("game links", () => {
     expect(fileLink("not a link")).toBeNull();
   });
 
+  it("reads a link with a lone % in it (not proper encoding) as it is written, rather than failing", () => {
+    expect(fileLink("https://github.com/o/r/tree/main/100%")).toBeNull();
+    expect(fileLink("https://github.com/o/r/blob/main/100%.gam")).toBe("https://raw.githubusercontent.com/o/r/main/100%25.gam");
+    expect(fileLink("https://example.com/100%.gam")).toBe("https://example.com/100%.gam");
+  });
+
   it("knows game files and fonts by name", () => {
     expect(["a.lib", "B.LIB", "x.gam", "Y.GAM", "HZK16", "asc16.bin"].every(isGameFile)).toBe(true);
     expect(["readme.md", "传奇", "x.gam.txt"].some(isGameFile)).toBe(false);
+  });
+});
+
+describe("a link that cannot be read", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    setSiteLang("en");
+  });
+
+  it("is said in the site's language, a repository not found too", async () => {
+    vi.stubGlobal("fetch", async () => new Response("{}", { status: 404 }));
+    for (const lang of ["en", "zh"] as const) {
+      setSiteLang(lang);
+      const t = GAMES_TEXT[lang].remote;
+      await expect(listFolder("https://github.com/no/such")).rejects.toThrow(t.notFound(t.theRepo));
+    }
+    await expect(listFolder("https://github.com/no/such")).rejects.not.toThrow(/repository/);
   });
 });
