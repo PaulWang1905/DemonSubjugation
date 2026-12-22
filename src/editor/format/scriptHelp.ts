@@ -332,13 +332,21 @@ export function bareAnswers(first: string, second: string): boolean {
   return BARE.has(norm(first)) && BARE.has(norm(second));
 }
 
-/** The words split across the box's lines: the text runs over `widths` cells a line (repeating). */
+/**
+ * The words split across the box's lines: the text runs over `widths` cells a
+ * line (repeating). As the device lays it out, a Chinese character that starts
+ * in a line's last cell still goes on that line.
+ */
 export function splitWords(text: string, widths: number[]): string[] {
   const bytes = Array.from(gbkBytes(text), (b) => b & 0xff);
   const out: string[] = [];
   let at = 0;
   for (let i = 0; at < bytes.length; i++) {
-    at += widths[i % widths.length];
+    for (let used = 0; used < widths[i % widths.length] && at < bytes.length; ) {
+      const n = bytes[at] >= 0xa1 ? 2 : 1;
+      used += n;
+      at += n;
+    }
     if (at >= bytes.length) break;
     const before = bytes[at - 1];
     const after = bytes[at];

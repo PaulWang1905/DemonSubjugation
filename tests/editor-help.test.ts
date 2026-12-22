@@ -25,6 +25,8 @@ import { blankProject } from "../src/editor/template/blank";
 import { lanternPath, lanternPathSources } from "../src/editor/template/demo";
 import { silentBell, silentBellSources } from "../src/editor/template/silentBell";
 import { filterLabel } from "../src/editor/format/decode";
+import { sayText } from "../src/editor/format/worldEdit";
+import { wrapMessage } from "../src/editor/format/text";
 
 /** A script around some lines, with every label they jump to defined. */
 function wrapLines(lines: string): string {
@@ -94,6 +96,24 @@ describe("script help", () => {
     expect(lines[2]).toBe(src.split("\n")[2]);
     expect(lines[3]).toContain('\\"stop\\"');
     expect(() => assemble(`.gut 1 1\n.events 0\n${r.text}  callback\n`)).not.toThrow();
+  });
+
+  it("adds no spaces between Chinese characters when it wraps", () => {
+    const text = "你好，欢迎来到我们的村子。今天天气很好，请随便看看！";
+    expect(sayText(text, 0)).toBe(text);
+    expect(sayText(text, 1)).toBe(text);
+    expect(wrapMessage(text).trimEnd()).toBe(text);
+    // English words in it still stay whole, as the device lays the lines out (8 characters or 15 letters)
+    const mixed = sayText("米拉说：Welcome to 我们的村子 Bellhaven，请坐", 0);
+    expect(splitWords(mixed, [15, 15])).toEqual([]);
+    expect(mixed.replace(/ /g, "")).toBe("米拉说：Welcometo我们的村子Bellhaven，请坐");
+    expect(sayText("“Don’t go there alone, it’s dark” said the old man", 0)).not.toMatch(/’ /);
+  });
+
+  it("follows the device's lines in Chinese text when it looks for split words", () => {
+    // 8 characters fill the first line (16 cells), so the word starts and ends on the second
+    expect(splitWords("你好你好你好你好sword ok", [15, 15])).toEqual([]);
+    expect(splitWords("你好你好你好你好we go to the glade", [15, 15])).toEqual(["gl|ade"]);
   });
 
   it("inserts snippets that assemble, with their events and unique names", () => {
