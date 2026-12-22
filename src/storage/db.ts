@@ -123,6 +123,8 @@ function run<T>(db: IDBDatabase, store: string, mode: IDBTransactionMode, fn: (s
     let result: T;
     const req = fn(t.objectStore(store));
     req.onsuccess = () => (result = req.result);
+    // (at once: a save made as the page closes may not get another turn)
+    if (mode === "readwrite") t.commit?.();
     t.oncomplete = () => resolve(result);
     t.onabort = () => reject(t.error ?? req.error ?? new DOMException("The transaction was aborted.", "AbortError"));
     t.onerror = () => reject(t.error ?? req.error);

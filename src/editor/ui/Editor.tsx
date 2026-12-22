@@ -224,9 +224,9 @@ export function Editor({ onPlaytest, project, onProject, onProjectName }: Props)
           const to = await saver.current.save({ id: o.id, name: o.name, data: bytes.buffer as ArrayBuffer, sources: o.sources, notes: o.notes }, last);
           if (unsaved.current === o) unsaved.current = null;
           setStatus({ text: `Saved ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`, kind: "saved" });
-          if (to.name !== o.name) {
+          if (to.copied) {
             newAddress.current = to.id;
-            setCur((c) => (c && c.id === o.id ? { ...c, ...to } : c));
+            setCur((c) => (c && c.id === o.id ? { ...c, id: to.id, name: to.name } : c));
             alert(`“${o.name}” was changed in another tab since it was opened here. To keep both, what this tab has is now a project of its own: “${to.name}”.`);
           }
           void refresh();
