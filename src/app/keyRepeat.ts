@@ -22,3 +22,18 @@
 // way). Menus move a line every 100 ms instead of 90.
 export const REPEAT_DELAY = 250;
 export const REPEAT_RATE = 100;
+
+/**
+ * Call `release` when the page stops hearing the keyboard (another window or
+ * tab): a key let go there is never reported, and would repeat for ever.
+ * Returns the function that stops it.
+ */
+export function onKeyboardLost(release: () => void, win: EventTarget = window, doc: EventTarget & { hidden: boolean } = document): () => void {
+  const hidden = () => doc.hidden && release();
+  win.addEventListener("blur", release);
+  doc.addEventListener("visibilitychange", hidden);
+  return () => {
+    win.removeEventListener("blur", release);
+    doc.removeEventListener("visibilitychange", hidden);
+  };
+}

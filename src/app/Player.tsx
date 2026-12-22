@@ -113,6 +113,10 @@ export function Player({ game, fonts, onExit, backTo = "library", names }: Props
   const touchDevice = useMedia(TOUCH_QUERY);
   const sideways = useMedia(SIDE_PAD_QUERY);
   const touch = showPad && touchDevice;
+  // (the sheet is the phone layout's: it closes with it, or the game would stay paused with nothing to resume it)
+  useEffect(() => {
+    if (!touch) setOptionsOpen(false);
+  }, [touch]);
   // True while the player fills the screen: only the game (and the keypad) show.
   const fullscreen = useFullscreen();
   const { scale, zoomInfo } = useScreenFit(stageRef, canvasRef, { touch, sideways, showPad, fullscreen, zoom, frameW, frameH });

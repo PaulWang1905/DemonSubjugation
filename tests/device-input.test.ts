@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { DeviceInput, REPEAT_DELAY, REPEAT_RATE, shiftLatched, type InputDevice } from "../src/app/deviceInput";
+import { onKeyboardLost } from "../src/app/keyRepeat";
 import * as engineKeys from "../src/app/useEngineKeys";
 import { deviceKeys } from "../src/app/DeviceKeys";
 import { Key, KEYBOARD, keyCode, pressCodes, SECOND } from "../src/bbk/keys";
@@ -185,5 +186,24 @@ describe("the 4988's keys", () => {
     const os = readFileSync(join(FW, "0E00.DAT"));
     const at = (0x80 + 4 * 8) * 0x1000 + 0x8c36 - 0x5000;
     for (let k = 0; k < 64; k++) expect([os[at + 2 * k], os[at + 2 * k + 1]], `key $${k.toString(16)}`).toEqual(KEY_CLASSES[0][k]);
+  });
+});
+
+describe("the page losing the keyboard", () => {
+  it("lets go of the keys held (another window, a hidden tab), and stops when the player closes", () => {
+    const win = new EventTarget(), doc = Object.assign(new EventTarget(), { hidden: false });
+    let released = 0;
+    const stop = onKeyboardLost(() => released++, win, doc);
+    win.dispatchEvent(new Event("blur"));
+    expect(released).toBe(1);
+    doc.dispatchEvent(new Event("visibilitychange")); // (shown again)
+    expect(released).toBe(1);
+    doc.hidden = true;
+    doc.dispatchEvent(new Event("visibilitychange"));
+    expect(released).toBe(2);
+    stop();
+    win.dispatchEvent(new Event("blur"));
+    doc.dispatchEvent(new Event("visibilitychange"));
+    expect(released).toBe(2);
   });
 });

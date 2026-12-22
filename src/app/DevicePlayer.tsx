@@ -33,6 +33,7 @@ import { exitPage } from "./router";
 import { LoadingScreen, type LoadingStepView } from "./Loading";
 import { inSlices, nextFrame } from "./slices";
 import { useNotice } from "./useNotice";
+import { onKeyboardLost } from "./keyRepeat";
 import { HD_CHINESE, readTextChoice, type TextChoice } from "./textChoice";
 
 interface Props {
@@ -172,6 +173,10 @@ export function DevicePlayer({ game, os: wanted, onExit }: Props) {
   useSheetFocus(optionsOpen, () => setOptionsOpen(false));
   const touchDevice = useMedia(TOUCH_QUERY);
   const touch = showPad && touchDevice;
+  // (the sheet is the phone layout's: it closes with it, or the game would stay paused with nothing to resume it)
+  useEffect(() => {
+    if (!touch) setOptionsOpen(false);
+  }, [touch]);
   const sideways = useMedia(SIDE_PAD_QUERY);
   const fullscreen = useFullscreen();
   const { scale, zoomInfo } = useScreenFit(stageRef, canvasRef, { touch, sideways, showPad, fullscreen, zoom, frameW, frameH });
@@ -490,6 +495,8 @@ export function DevicePlayer({ game, os: wanted, onExit }: Props) {
         if (e.code === "Escape") setDebugOpen(false);
         return;
       }
+      // (paused: the keys are the page's, as Enter and Space on its buttons)
+      if (live.current.paused) return;
       const k = KEYBOARD[e.code];
       if (k === undefined || e.ctrlKey || e.metaKey || e.altKey) return;
       e.preventDefault();
@@ -501,7 +508,9 @@ export function DevicePlayer({ game, os: wanted, onExit }: Props) {
     };
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
+    const stopLost = onKeyboardLost(releaseKeys);
     return () => {
+      stopLost();
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
       releaseKeys();

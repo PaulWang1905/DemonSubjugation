@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, type MutableRefObject } from "react";
 import { Keys, type Engine, type EngineKey } from "../engine";
 import { KEYMAP } from "./keys";
 
-import { REPEAT_DELAY, REPEAT_RATE } from "./keyRepeat";
+import { onKeyboardLost, REPEAT_DELAY, REPEAT_RATE } from "./keyRepeat";
 
 /** Key repeat: the first after REPEAT_DELAY ms, then one every REPEAT_RATE ms, as in the 4988's player (keyRepeat.ts). */
 export { REPEAT_DELAY, REPEAT_RATE };
@@ -96,6 +96,7 @@ export function useEngineKeys(options: {
     pressed.current.clear();
   }, [stopRepeat, engine]);
   useEffect(() => stopRepeat, [stopRepeat]);
+  useEffect(() => onKeyboardLost(releaseKeys), [releaseKeys]);
 
   // The keyboard. The browser's own auto-repeat is ignored: holding a key
   // repeats at the same rate as the keypad.
@@ -113,7 +114,8 @@ export function useEngineKeys(options: {
     };
     const up = (e: KeyboardEvent) => {
       const k = KEYMAP[e.code];
-      if (k === undefined) return;
+      // (one the game did not see pressed is the page's: Space on a button or a tick box while paused)
+      if (k === undefined || !pressed.current.has(k)) return;
       e.preventDefault();
       keyUp(k);
     };
