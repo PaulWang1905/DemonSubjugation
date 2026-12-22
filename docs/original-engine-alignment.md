@@ -146,8 +146,8 @@ really deals the flag value, and an NPC walks until it reaches its target
 - **Save files** use fmj.kt's layout plus what scripts set with ATTRIBSET
   9-14 and, at the end, the money and the event timer in full (fmj.kt keeps
   16 bits of each) and whether DISABLESAVE is on; the device stored a memory
-  image. What is saved is the same game
-  state. (Saves from before this change do not load.)
+  image. What is saved is the same game state. (Saves without that last part
+  still load; ones from before the ATTRIBSET values do not.)
 - **Screens and menus** are drawn as fmj.kt draws them, which already
   follows the device's positions closely (the in-game menu, the system
   menu and the actor list sit within a pixel of the original's boxes). The
