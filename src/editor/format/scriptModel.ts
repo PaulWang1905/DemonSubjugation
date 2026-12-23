@@ -505,6 +505,30 @@ export function entryStep(model: ScriptModel): number {
 }
 
 /**
+ * Where the script runs past its last line, from its start or an event: the
+ * last instruction, with nothing after it to end the event (callback), or a
+ * jump to a label at the very end. The step's index, or -1 when it always
+ * ends (or has a line that cannot be read, which is a problem of its own).
+ */
+export function runsPastEnd(model: ScriptModel): number {
+  if (model.steps.some((s) => s.kind === "raw")) return -1;
+  const stack = [entryStep(model), ...model.events.map((e) => (e.label ? labelTarget(model, e.label) : -1))].filter((i) => i >= 0);
+  const seen = new Set(stack);
+  let jump = -1;
+  while (stack.length) {
+    const i = stack.pop()!;
+    const s = model.steps[i];
+    // (`event n` goes to that event, and never on to the line after it)
+    const event = s.kind === "instruction" && s.op.name === "event";
+    const last = nextCode(model, i + 1) < 0;
+    if (last && !event && goesOn(s)) return i;
+    if (jumpLabels(s).some((l) => model.labels.has(l) && labelTarget(model, l) < 0)) jump = i;
+    for (const n of successors(model, i).slice(event && !last ? 1 : 0)) if (!seen.has(n)) (seen.add(n), stack.push(n));
+  }
+  return jump;
+}
+
+/**
  * Dominators from an entry: for each code step reachable from `entry`, the
  * steps every path from the entry passes through to reach it (itself
  * included). Small scripts, so the simple iterative algorithm.

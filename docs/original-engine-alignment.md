@@ -69,6 +69,7 @@ revive branch works on fallen members (the C file has that test inverted).
 | Fallen members | Lose their statuses (stat changes stay) | — |
 | Poses | Weak when asleep or under ¼ HP, guarding when defending | Weak under 1/10 HP |
 | FIGHTENABLE, FIGHTDISENABLE (`_0020541C`, `_00205443`) | A switch for random battles only: INITFIGHT's monsters and pictures stay set while it is off (also in saves), and ENTERFIGHT neither needs nor changes it | FIGHTDISENABLE forgot the monsters, and ended a scripted battle under way |
+| A script with no CALLBACK at its end | Runs on into whatever bytes come next, until it stops with an error. (Followed only this far: here the script ends, as with CALLBACK, or goes back to its caller) | Waited for ever: the player could not move |
 | Round limit of scripted battles | After limit + 1 rounds the battle ends with neither result; the script continues after ENTERFIGHT and the fallen stay down | Ignored |
 
 ### Script commands

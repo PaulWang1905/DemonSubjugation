@@ -6,8 +6,9 @@ import { parseGut, scriptSource, statements, type Tok } from "./gut";
 import { findEntry, type LibArchive, type LibEntry } from "./lib";
 import { fieldsFor, readField, readMagicChain } from "./schema";
 import { checkDialogue, checkSpeakers } from "./scriptHelp";
+import { runsPastEnd } from "./scriptModel";
 import { unreachable } from "./reach";
-import { buildWorld, buildWorldSliced, parseKey, type WorldIndex } from "./world";
+import { buildWorld, buildWorldSliced, modelOf, parseKey, type WorldIndex } from "./world";
 import { scriptLabel } from "./naming";
 import type { ProjectNotes } from "./notes";
 import { Lru, projectMemo } from "./memo";
@@ -160,11 +161,17 @@ const notesKey = (notes?: ProjectNotes) => (notes ? JSON.stringify(notes.resourc
 const checkMemo = projectMemo((): Map<string, Problem[]> => new Map(), 3);
 
 // (what a script's text says, by the text: after an edit only the edited script is read again)
-const textChecks = new Lru<string, { statements: ReturnType<typeof statements>; dialogue: ReturnType<typeof checkDialogue> }>(2000);
+const textChecks = new Lru<string, { statements: ReturnType<typeof statements>; dialogue: ReturnType<typeof checkDialogue>; pastEnd: number | null }>(2000);
 function textCheck(text: string) {
   let r = textChecks.get(text);
-  if (!r) textChecks.set(text, (r = { statements: statements(text), dialogue: [...checkDialogue(text), ...checkSpeakers(text)] }));
+  if (!r) textChecks.set(text, (r = { statements: statements(text), dialogue: [...checkDialogue(text), ...checkSpeakers(text)], pastEnd: pastEndLine(text) }));
   return r;
+}
+/** The line after which the script runs past its end, or null. */
+function pastEndLine(text: string): number | null {
+  const model = modelOf(text);
+  const at = runsPastEnd(model);
+  return at < 0 ? null : model.steps[at].line;
 }
 
 /** The checks, yielding how far they are (0-1) now and then. `world`: the index (null: it could not be built). */
@@ -227,6 +234,9 @@ function* checkSteps(a: LibArchive, sources: Record<string, string>, notes: Proj
       }
     }
     for (const d of read.dialogue) out.push({ level: "warning", key: k, where, line: d.line, message: d.message });
+    if (read.pastEnd !== null) {
+      out.push({ level: "error", key: k, where, line: read.pastEnd, message: "the script runs past its last line here: nothing ends the event. Add End event (callback) after it, or the player may never move again" });
+    }
     yield ++done / work;
   }
 

@@ -1176,10 +1176,7 @@ export class ScriptVM extends Control {
     // chapter started by CALLCHAPTER hands control back to its caller.
     const cmd_return: Instruct = () =>
       makeCommand(0, (p) => {
-        const prev = p.prev;
-        p.prev = null;
-        p.stop();
-        if (prev) scene().scriptProcess = prev;
+        vm.endScript(p);
         return null;
       });
 
@@ -1363,6 +1360,14 @@ export class ScriptVM extends Control {
     ];
   }
 
+  /** End a running script; one started by CALLCHAPTER hands control back to its caller. */
+  private endScript(p: ScriptProcess): void {
+    const prev = p.prev;
+    p.prev = null;
+    p.stop();
+    if (prev) this.game.mainScene.scriptProcess = prev;
+  }
+
   private loadGut(gut: ResGut): ScriptProcess {
     const code = gut.scriptData;
     let pointer = 0;
@@ -1410,7 +1415,13 @@ export class ScriptVM extends Control {
         }
       }
     }
-    return new ScriptProcess(commands, eventIndex, map, events.length * 2 + 3);
+    return new ScriptProcess(commands, eventIndex, map, events.length * 2 + 3, (p) => {
+      // The device runs on into whatever bytes come next. fmj.kt waited for
+      // ever, with the player unable to move; here the script ends.
+      if (this.game.mainScene.scriptProcess !== p) return; // (GUTEVENT: the script it started goes first)
+      warnOnce(`end:${gut.type}:${gut.index}`, `Script ${gut.type}-${gut.index} runs past its last line (no callback there): ended`);
+      this.endScript(p);
+    });
   }
 
   loadScript(type: number, index: number): ScriptProcess {

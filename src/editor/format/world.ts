@@ -1219,7 +1219,7 @@ function runSteps<R>(g: Generator<unknown, R>): R {
 // and the one with every script's text read the same scripts; models are
 // never changed, edits make new ones)
 const models = new Lru<string, ScriptModel>(2000);
-function modelOf(source: string): ScriptModel {
+export function modelOf(source: string): ScriptModel {
   let m = models.get(source);
   if (!m) models.set(source, (m = parseScript(source)));
   return m;

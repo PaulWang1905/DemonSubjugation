@@ -20,12 +20,14 @@ export class ScriptProcess {
    * @param eventIndex eventIndex[i] = command index run for event i+1, -1 if none
    * @param mMapAddrOffsetIndex address offset -> command index
    * @param mHeaderCnt bytes preceding the code
+   * @param atEnd the script ran past its last command (no CALLBACK there): ends it
    */
   constructor(
     private readonly commands: Command[],
     private readonly eventIndex: number[],
     private readonly mMapAddrOffsetIndex: Map<number, number>,
     private readonly mHeaderCnt: number,
+    private readonly atEnd: (p: ScriptProcess) => void = (p) => p.stop(),
   ) {}
 
   /** Debug view: index of the command being executed and its operation. */
@@ -106,6 +108,7 @@ export class ScriptProcess {
       }
       ++this.mCurExeOperateIndex;
     }
+    if (this.running && this.goonExecute && this.mCurExeOperateIndex >= this.commands.length) this.atEnd(this);
   }
 
   static readonly INSTRUCTIONS_PER_TICK = 100_000;
