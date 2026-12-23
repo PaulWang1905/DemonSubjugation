@@ -68,10 +68,32 @@ export function describeAll(entries: RemoteEntry[]): CollectionItem[] {
   return [...first, ...items.filter((i) => !i.start)];
 }
 
-/** Whether a game in your library is this file (it was added from a file of that name). */
-export function inLibrary<G extends { fileName: string }>(games: G[], file: string): G | undefined {
-  const n = normName(file);
-  return games.find((g) => g.fileName === file) ?? games.find((g) => normName(g.fileName) === n);
+/** A file's git blob id, to compare with GitHub's listing. */
+export async function gitSha(data: ArrayBuffer): Promise<string> {
+  const head = new TextEncoder().encode(`blob ${data.byteLength}\0`);
+  const all = new Uint8Array(head.length + data.byteLength);
+  all.set(head);
+  all.set(new Uint8Array(data), head.length);
+  return [...new Uint8Array(await crypto.subtle.digest("SHA-1", all))].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** The name every game made with BBK's kit has for its library: it says nothing of which game it is. */
+const ANY_GAME = /^dat\.lib$/i;
+
+/**
+ * The game in your library that is this file. By its contents where both are
+ * known (`shas`: the games' git blob ids, by game id); else by its name, with
+ * the same size when the folder says it.
+ */
+export function inLibrary<G extends { id: string; fileName: string; size: number }>(games: G[], file: Pick<RemoteEntry, "name" | "size" | "sha">, shas?: ReadonlyMap<string, string>): G | undefined {
+  const n = normName(file.name);
+  const same = (g: G) => {
+    const sha = file.sha && shas?.get(g.id);
+    if (sha) return sha === file.sha;
+    if (file.size === undefined ? ANY_GAME.test(file.name) : g.size !== file.size) return false;
+    return normName(g.fileName) === n;
+  };
+  return games.find((g) => g.fileName === file.name && same(g)) ?? games.find(same);
 }
 
 /**

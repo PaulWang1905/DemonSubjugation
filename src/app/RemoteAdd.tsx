@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Added } from "./App";
 import type { StoredGame } from "../storage/db";
 import { downloadFile, fileLink, listFolder, type RemoteFolder } from "./remote";
-import { describeAll, filterItems, inLibrary, storedAs, viewCounts, type CollectionItem, type View } from "./collection";
+import { describeAll, filterItems, gitSha, inLibrary, storedAs, viewCounts, type CollectionItem, type View } from "./collection";
 import { GAMES_TEXT, type GamesText } from "./gamesText";
 import { useSiteLang } from "./siteLang";
 
@@ -95,6 +95,24 @@ export function RemoteAdd({ busy, onImport, inPanel, games, onPlay, failed }: Pr
     });
   }, [games]);
 
+  // Whether a file is in the library already goes by its contents: two games
+  // can have one name (DAT.LIB) or one size. Worked out for the games that
+  // are as big as a file of the folder (an id stands for its contents too).
+  const [shas, setShas] = useState<ReadonlyMap<string, string>>(new Map());
+  useEffect(() => {
+    const sizes = new Set(folder?.entries.filter((e) => e.sha).map((e) => e.size));
+    const todo = (games ?? []).filter((g) => sizes.has(g.size) && !shas.has(g.id));
+    if (!todo.length) return;
+    let on = true;
+    Promise.all(todo.map(async (g) => [g.id, await gitSha(g.data)] as const)).then(
+      (l) => on && setShas((m) => new Map([...m, ...l])),
+      () => {}, // (no crypto on this page: by name and size, then)
+    );
+    return () => {
+      on = false;
+    };
+  }, [folder, games, shas]);
+
   const agree = (on: boolean) => {
     setAgreed(on);
     setRereading(false);
@@ -185,7 +203,7 @@ export function RemoteAdd({ busy, onImport, inPanel, games, onPlay, failed }: Pr
 
   const items = useMemo(() => describeAll(folder?.entries ?? []), [folder]);
   const dirs = folder?.entries.filter((e) => e.type === "dir") ?? [];
-  const addedAs = (i: CollectionItem): StoredGame | true | undefined => (games && inLibrary(games, i.entry.name)) || done.get(i.entry.url);
+  const addedAs = (i: CollectionItem): StoredGame | true | undefined => (games && inLibrary(games, i.entry, shas)) || done.get(i.entry.url);
   const isAdded = (i: CollectionItem) => !!addedAs(i);
   const shown = filterItems(items, view, filter, isAdded);
   const counts = viewCounts(items, filter, isAdded);

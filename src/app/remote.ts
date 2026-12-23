@@ -15,6 +15,8 @@ export interface RemoteEntry {
   /** Where to download a file, or the link that opens a folder. */
   url: string;
   size?: number;
+  /** GitHub's fingerprint of the file's contents (its git blob id). */
+  sha?: string;
 }
 
 export interface RemoteFolder {
@@ -118,9 +120,9 @@ export async function listFolder(link: string): Promise<RemoteFolder> {
     const data = (await res.json()) as unknown;
     if (!Array.isArray(data)) throw new Error(gamesText().remote.isFile);
     const entries: RemoteEntry[] = [];
-    for (const it of data as { name: string; type: string; path: string; size: number; download_url: string | null }[]) {
+    for (const it of data as { name: string; type: string; path: string; size: number; sha?: string; download_url: string | null }[]) {
       if (it.type === "dir") entries.push({ name: it.name, type: "dir", url: treeUrl(g, it.path) });
-      else if (it.type === "file" && it.download_url && isGameFile(it.name)) entries.push({ name: it.name, type: "file", url: it.download_url, size: it.size });
+      else if (it.type === "file" && it.download_url && isGameFile(it.name)) entries.push({ name: it.name, type: "file", url: it.download_url, size: it.size, sha: it.sha });
     }
     const up = g.path.includes("/") ? g.path.slice(0, g.path.lastIndexOf("/")) : g.path ? "" : null;
     return {

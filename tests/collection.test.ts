@@ -1,7 +1,8 @@
 // The collection browser's knowledge of a folder's games (src/app/collection.ts):
 // file names matched to fuluGames.ts, and the quick filters.
 import { describe as group, expect, it } from "vitest";
-import { describe, describeAll, filterItems, gameInfo, inLibrary, normName, START_HERE, storedAs, viewCounts, type CollectionItem } from "../src/app/collection";
+import { createHash } from "node:crypto";
+import { describe, describeAll, filterItems, gameInfo, gitSha, inLibrary, normName, START_HERE, storedAs, viewCounts, type CollectionItem } from "../src/app/collection";
 import { GAMES } from "../src/app/fuluGames";
 import type { RemoteEntry } from "../src/app/remote";
 
@@ -50,10 +51,29 @@ group("collection items", () => {
   });
 
   it("knows a file already in the library by its file name", () => {
-    const games = [{ id: "a", fileName: "英雄坛说.gam" }, { id: "b", fileName: "妖 传说.GAM" }];
-    expect(inLibrary(games, "英雄坛说.gam")?.id).toBe("a");
-    expect(inLibrary(games, "妖 传说.gam")?.id).toBe("b");
-    expect(inLibrary(games, "扫雷.gam")).toBeUndefined();
+    const games = [{ id: "a", fileName: "英雄坛说.gam", size: 10 }, { id: "b", fileName: "妖 传说.GAM", size: 20 }];
+    expect(inLibrary(games, { name: "英雄坛说.gam" })?.id).toBe("a");
+    expect(inLibrary(games, { name: "妖 传说.gam", size: 20 })?.id).toBe("b");
+    expect(inLibrary(games, { name: "扫雷.gam" })).toBeUndefined();
+  });
+
+  it("tells two games of one name apart: by size, and by contents where the folder gives them", () => {
+    const games = [{ id: "a", fileName: "DAT.LIB", size: 10 }];
+    expect(inLibrary(games, { name: "DAT.LIB", size: 10 })?.id).toBe("a");
+    expect(inLibrary(games, { name: "DAT.LIB", size: 11 })).toBeUndefined();
+    const shas = new Map([["a", "aaa"]]);
+    expect(inLibrary(games, { name: "DAT.LIB", size: 10, sha: "aaa" }, shas)?.id).toBe("a");
+    expect(inLibrary(games, { name: "DAT.LIB", size: 10, sha: "bbb" }, shas)).toBeUndefined();
+    // the same game under another name
+    expect(inLibrary(games, { name: "伏魔记.lib", size: 10, sha: "aaa" }, shas)?.id).toBe("a");
+    // a folder that says neither: DAT.LIB may be any game
+    expect(inLibrary(games, { name: "dat.lib" })).toBeUndefined();
+  });
+
+  it("reads a file's git blob id as GitHub gives it", async () => {
+    const data = new Uint8Array([1, 2, 3, 0, 255]);
+    expect(await gitSha(data.buffer)).toBe(createHash("sha1").update("blob 5\0").update(data).digest("hex"));
+    expect(await gitSha(new TextEncoder().encode("hello\n").buffer as ArrayBuffer)).toBe("ce013625030ba8dba906f756967f9e9ca394464a"); // git hash-object
   });
 });
 
